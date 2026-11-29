@@ -1342,7 +1342,7 @@ function gOmonime(w) {      // due opere con lo stesso titolo di artisti diversi
   const x = c[0];
   return { kind: 'ovl', game: 'abbina', omo: true, dom: 'Due opere intitolate «' + w.t + '»: abbina ogni opera al suo artista.', items: mescola([w, x]) };
 }
-const TAB_G = [['a0'], ['a1', 'a1', 'a1', 'img', 'omonime', 'sfocata'], ['a2', 'sfocata', 'quarto', 'omonime', 'scuola', 'dove', 'quando'], ['auto'], ['img', 'scuola', 'dove', 'omonime'], ['quando', 'intruso', 'ordina', 'abbina', 'omonime', 'omonime', 'sfocata', 'quarto'], ['img', 'scuola', 'dove', 'quando', 'intruso', 'ordina', 'abbina', 'omonime', 'omonime', 'sfocata', 'quarto', 'auto']];
+const TAB_G = [['a0'], ['a1', 'a1', 'a1', 'img', 'omonime', 'sfocata'], ['a2', 'sfocata', 'quarto', 'omonime'], ['auto'], ['img', 'omonime', 'sfocata'], ['intruso', 'omonime', 'sfocata', 'quarto', 'img'], ['img', 'intruso', 'omonime', 'sfocata', 'quarto', 'a1']];      // nel guidato solo domande sull'artista (città, data, scuola, ordina e abbina restano nel menu Quiz)
 function provaG(n, w, lv) {
   switch (n) {
     case 'a0': return gArtista(w, 0); case 'a1': return gArtista(w, 1); case 'a2': return gArtista(w, 2);
