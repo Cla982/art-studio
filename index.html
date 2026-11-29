@@ -1224,11 +1224,16 @@ function cittaG(w) {
   return s.c;
 }
 function poolG() { const a = attive(null).filter(x => !(x.fl & F_DOPPIA)); return a.length >= 60 ? a : OPERE.filter(x => !(x.fl & F_DOPPIA)); }
+function recNuova(x) {      // opera mostrata come nuova nelle ultime domande: non deve comparire come immagine in un quiz
+  if (!Q || Q.tipo !== 'guidato' || !Q.pf) return false;
+  for (let k = Math.max(0, S.i - 12); k <= S.i; k++) if (Q.pf[k] && Q.pf[k].f === 'impara' && S.lista[k] && S.lista[k].id === x.id) return true;
+  return false;
+}
 function altriSimili(w, n, prefGruppo) {
   const y = annoG(w) || w.y || 0, p0 = perArt(w.a), g0 = ART[w.a].g;
   const sc = x => (y && x.y ? Math.min(80, Math.abs(x.y - y)) : 50) + ([...perArt(x.a)].some(p => p0.has(p)) ? 0 : 40)
     + (prefGruppo && ART[x.a].g.some(g => g0.includes(g)) ? -30 : 0) + Math.random() * 25;
-  const cand = poolG().filter(x => x.a !== w.a && x.f === w.f && !(x.fl & F_DETT) && !ART[x.a].x).map(x => [sc(x), x]).sort((a, b) => a[0] - b[0]);
+  const cand = poolG().filter(x => x.a !== w.a && x.f === w.f && !(x.fl & F_DETT) && !ART[x.a].x && !recNuova(x)).map(x => [sc(x), x]).sort((a, b) => a[0] - b[0]);
   const out = [], usati = new Set();
   for (const [, x] of cand) { if (usati.has(x.a)) continue; usati.add(x.a); out.push(x); if (out.length >= n) break; }
   return out.length === n ? out : null;
@@ -1289,7 +1294,7 @@ function gImg(w) {
   return { kind: 'ovl', game: 'img', dom: 'Quale di queste è di ' + ART[w.a].n + '?', items: mescola([w, ...s]), giusta: w };
 }
 function gIntruso(w) {
-  const tit = new Set([piano(w.t)]), stesse = mescola(OPERE.filter(x => x.a === w.a && x.id !== w.id && x.f === w.f && !(x.fl & (F_DETT | F_DOPPIA)))).filter(x => { const k = piano(x.t); if (tit.has(k)) return false; tit.add(k); return true; });
+  const tit = new Set([piano(w.t)]), stesse = mescola(OPERE.filter(x => x.a === w.a && x.id !== w.id && x.f === w.f && !(x.fl & (F_DETT | F_DOPPIA)) && !recNuova(x))).filter(x => { const k = piano(x.t); if (tit.has(k)) return false; tit.add(k); return true; });
   if (stesse.length < 2) return null;
   const s = altriSimili(w, 1, true); if (!s) return null;
   return { kind: 'ovl', game: 'intruso', dom: 'Tre di queste opere sono dello stesso artista. Trova l\'intruso.', items: mescola([w, stesse[0], stesse[1], s[0]]), giusta: s[0], artista: w.a };
@@ -1297,7 +1302,7 @@ function gIntruso(w) {
 function gOrdina(w) {
   const y = annoG(w); if (!y || w.f === 2 || segnalata(w)) return null;
   const sel = [w], ys = [y];
-  for (const x of mescola(poolG().filter(x => x.id !== w.id && x.a !== w.a && x.f !== 2 && !segnalata(x) && !(x.fl & F_DETT)))) {
+  for (const x of mescola(poolG().filter(x => x.id !== w.id && x.a !== w.a && x.f !== 2 && !segnalata(x) && !(x.fl & F_DETT) && !recNuova(x)))) {
     const yx = annoG(x); if (!yx || Math.abs(yx - y) > 90 || ys.some(v => Math.abs(v - yx) < 8)) continue;
     sel.push(x); ys.push(yx); if (sel.length === 4) break;
   }
@@ -1329,7 +1334,7 @@ function gOmonime(w) {      // due opere con lo stesso titolo di artisti diversi
   const k = piano(w.t); if (k.length < 4 || (w.fl & F_DETT) || /veduta|facciata|chiesa|interno|esterno|\(|^(auto)?ritratto/i.test(w.t)) return null;
   const y = annoG(w) || w.y || 0, visti = new Set([w.a]), c = [];
   for (const x of mescola(poolG())) {
-    if (x.a === w.a || visti.has(x.a) || (x.fl & F_DETT) || ART[x.a].x) continue;
+    if (x.a === w.a || visti.has(x.a) || (x.fl & F_DETT) || ART[x.a].x || recNuova(x)) continue;
     if ((x._nt || (x._nt = piano(x.t))) !== k) continue;
     visti.add(x.a); c.push(x);
   }
@@ -1337,7 +1342,7 @@ function gOmonime(w) {      // due opere con lo stesso titolo di artisti diversi
   const x = c[0];
   return { kind: 'ovl', game: 'abbina', omo: true, dom: 'Due opere intitolate «' + w.t + '»: abbina ogni opera al suo artista.', items: mescola([w, x]) };
 }
-const TAB_G = [['a0'], ['a1', 'a1', 'a1', 'img', 'omonime'], ['a2', 'sfocata', 'quarto', 'omonime', 'omonime'], ['auto'], ['img', 'scuola', 'dove', 'omonime'], ['quando', 'intruso', 'ordina', 'abbina', 'omonime', 'omonime', 'sfocata', 'quarto'], ['img', 'scuola', 'dove', 'quando', 'intruso', 'ordina', 'abbina', 'omonime', 'omonime', 'sfocata', 'quarto', 'auto']];
+const TAB_G = [['a0'], ['a1', 'a1', 'a1', 'img', 'omonime', 'sfocata'], ['a2', 'sfocata', 'quarto', 'omonime', 'scuola', 'dove', 'quando'], ['auto'], ['img', 'scuola', 'dove', 'omonime'], ['quando', 'intruso', 'ordina', 'abbina', 'omonime', 'omonime', 'sfocata', 'quarto'], ['img', 'scuola', 'dove', 'quando', 'intruso', 'ordina', 'abbina', 'omonime', 'omonime', 'sfocata', 'quarto', 'auto']];
 function provaG(n, w, lv) {
   switch (n) {
     case 'a0': return gArtista(w, 0); case 'a1': return gArtista(w, 1); case 'a2': return gArtista(w, 2);
@@ -1352,12 +1357,14 @@ function scegliGioco(w, lv, f) {
   if (f.rq) lv = Math.min(lv, 2);
   const catena = [];
   for (let l = Math.min(lv, 6); l >= 0; l--) catena.push(...mescola(TAB_G[l].slice()).sort((x, y) => (x === ultimo) - (y === ultimo)));
-  for (const n of catena) { if (n === 'auto') continue; const r = provaG(n, w, lv); if (r) return r; }      // le immagini senza aiuti arrivano solo dalla barra dei punti
-  return gArtista(w, 2);
+  let ripiego = null;      // le immagini senza aiuti arrivano solo dalla barra dei punti; due giochi uguali di fila si evitano se c'è un'alternativa
+  for (const n of catena) { if (n === 'auto') continue; const r = provaG(n, w, lv); if (!r) continue; if (Q && r.game === Q.ult) { ripiego = ripiego || r; continue; } return r; }
+  return ripiego || gArtista(w, 2);
 }
 function pianoG(w) {
   const f = Q.pf[S.i];
   if (!f.p) f.p = f.f === 'impara' ? { kind: 'impara', game: 'impara', dom: 'Nuova opera: osservala e leggi la didascalia' } : scegliGioco(w, livelloG(w), f);
+  if (f.p.game && f.p.kind !== 'impara') Q.ult = f.p.game;
   return f.p;
 }
 const piG = () => (Q && Q.tipo === 'guidato' && Q.pf && Q.pf[S.i]) ? Q.pf[S.i].p || null : null;
@@ -1402,7 +1409,7 @@ function registraG(w, v, f, game) {
   serieG(v);
 }
 const barraG = () => { const b = $('#progresso i'); if (b && Q && Q.tipo === 'guidato' && !Q.libero) b.style.width = Math.min(100, 20 * (Q.serie || 0)) + '%'; };
-const PT_G = { artista: 2, sfocata: 2, quarto: 2, img: 2, intruso: 2, ordina: 2, abbina: 2, titolo: 1, dove: 1, scuola: 1, quando: 1, data: 1, sede: 1 };
+const PT_G = {};      // ogni domanda vale 1 punto; la catena «quale di queste è di…» (4 opere) ne vale 2: 1 per le prime 3 opere riconosciute e 1 per l'artista dell'ultima
 function serieG(v) { if (v === 0 && Q && Q.tipo === 'guidato' && !Q.libero) { Q.serie = 0; barraG(); } }      // un errore azzera la barra
 function punti(n, carica) {      // punti del giorno; con «carica» riempiono anche la barra: a 5 arriva un'immagine senza aiuti
   if (!Q || Q.tipo !== 'guidato' || Q.libero || !(n > 0)) return;
@@ -1429,7 +1436,7 @@ function prossimoG() {
 function finisciG(v, extra) {
   const w = corrente(), f = Q.pf[S.i], p = f.p; if (p.chiuso) return; p.chiuso = true;
   registraG(w, v, f, p.game);
-  if (p.kind === 'ovl' && v === 2) punti(p.omo ? 1 : PT_G[p.game] || 2, true);
+  if (p.kind === 'ovl' && v === 2 && p.game !== 'img') punti(1, true);
   if (p.kind === 'ovl') $('#g-esito').innerHTML = (v === 2 ? '<b class="g-ok">Giusto.</b> ' : '<b class="g-no">Non proprio.</b> ') + (extra || '');
   const av = $('#mc-avanti'); av.hidden = false; av.textContent = S.i + 1 >= S.lista.length && !(Q && Q.tipo === 'guidato' && !Q.libero) ? 'Vedi il risultato' : 'Avanti →';
   if (p.segnala) $('#g-segnala').hidden = false;
@@ -1446,7 +1453,7 @@ function rispostaG(k) {
     if (ripr) { p.err = (p.err || 0) + 1; btns[k].disabled = true; btns[k].classList.add('opz-no'); return; }      // si può riprovare finché non si trova quella giusta
     chiudi(); return finisciG(p.fase2 ? 1 : 0);
   }
-  if (!(p.err > 0)) punti(PT_G[p.sg || p.game] || 1, true);
+  if (!p.fase2 && !(p.err > 0)) punti(1, true);
   if (p.coda === undefined && p.game === 'artista' && Q && Q.tipo === 'guidato' && !Q.libero && P.opz && !(p.err > 0)) {      // domande supplementari dopo l'artista
     p.coda = []; const dl = +P.opz.data || 0, ul = +P.opz.ubi || 0;
     if (dl) { const d = gData(w, dl); if (d) p.coda.push(d); }
@@ -1460,7 +1467,9 @@ function rispostaG(k) {
       $('#mc-opz').innerHTML = p.opz.map((o, j) => `<button class="bt opz" data-az="mc" data-v="${j}" title="Tasto ${j + 1}">${esc(o.t)}</button>`).join(''); }, 450);
     return;
   }
-  chiudi(); const e = (p.errF || 0) + (p.err || 0); finisciG(p.fase2 ? (e > 0 ? 1 : 2) : (p.err > 0 ? 0 : 2));
+  chiudi(); const e = (p.errF || 0) + (p.err || 0);
+  if (p.fase2 && e === 0) punti(1, true);      // un solo punto in più se rispondi giusto alle domande supplementari (data, o data e ubicazione)
+  finisciG(p.fase2 ? (e > 0 ? 1 : 2) : (p.err > 0 ? 0 : 2));
 }
 function votoG(v) {
   const p = piG(); if (!p || p.kind !== 'auto' || !S.scoperta || p.chiuso) return;
@@ -1532,6 +1541,7 @@ function disegnaOvl(p) {
       const resto = p.items.filter(w => !fatte.has(w));
       carte.forEach((c, j) => c.classList.toggle('sel', resto.length === 1 && p.items[j] === resto[0]));
       if (resto.length === 1) {
+        punti(1, true);      // prime 3 opere riconosciute
         bers = resto[0]; $('#g-dom').textContent = 'Di chi è l\'ultima opera?';
         opzDiv = document.createElement('div'); opzDiv.style.cssText = 'display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:12px auto 0;width:100%;max-width:560px';
         corpo.append(opzDiv);
@@ -1539,7 +1549,7 @@ function disegnaOvl(p) {
         o.forEach(i => { const b = document.createElement('button'); b.className = 'bt opz'; b.textContent = ART[i].n; opzDiv.append(b);
           b.onclick = () => {
             if (p.chiuso) return;
-            const ok = i === bers.a;
+            const ok = i === bers.a; if (ok) punti(1, true);      // artista dell'ultima
             [...opzDiv.children].forEach((c, k) => { c.disabled = true; if (o[k] === bers.a) c.classList.add('opz-ok'); }); if (!ok) b.classList.add('opz-no');
             carte.forEach((c, j) => { if (p.items[j] === bers) { c.classList.add(ok ? 'ok' : 'no'); rivela(j, etichettaOp(bers)); } });
             fine(ok);
@@ -1687,6 +1697,11 @@ function loteG(escludi) {
   const nd = Math.max(R, N - nu.length);
   const d = mescola(ap.slice(0, nd * 2)).slice(0, nd);      // tra le più scadute si pesca a caso: i lotti non escono sempre uguali
   const lista = distanzia(mescola(d.concat(nu)));
+  for (let k = Math.max(0, lista.length - 6); k < lista.length; k++) {      // le opere nuove non stanno in fondo al lotto: il primo test arriva dopo 6 domande e non deve cadere subito dopo
+    if (vistaG(lista[k])) continue;
+    const j = lista.findIndex((x, m) => m < lista.length - 6 && vistaG(x));
+    if (j >= 0) [lista[k], lista[j]] = [lista[j], lista[k]];
+  }
   return lista.length ? sequenzaG(lista) : null;
 }
 function sessioneGuidata() {
@@ -1774,12 +1789,12 @@ function statGuidato() {
       <div class="numero"><b>${num(recI ? recI[1] : 0)}</b><span>record immagini${recI ? '<small class="sp">' + esc(dataBr(recI[0])) + '</small>' : ''}</span></div>
     </div>
     <div id="sg-info" class="nota sg-info" hidden><b style="color:var(--testo)">Come si guadagnano i punti</b><br>
-      • Domanda con 4 artisti o 4 opere (anche sfocata, un quarto, intruso, ordina, abbina): <b>2 punti</b><br>
-      • Titolo, scuola, luogo, decennio: <b>1 punto</b> · Stesso titolo (2 opere): <b>1 punto</b><br>
-      • Se attive: la data <b>+1</b>, la città <b>+1</b>, il luogo <b>+1</b><br>
+      • Ogni domanda indovinata: <b>1 punto</b><br>
+      • «Quale di queste è di…» (4 opere): <b>2 punti</b>, uno per le prime 3 opere e uno per l'artista dell'ultima<br>
+      • Se attive, data o data e ubicazione: <b>1 punto in più</b> in tutto, solo se rispondi giusto a tutte<br>
       • Riconoscimento senza aiuti: <b>2</b> se conosci solo l'artista, <b>3</b> se conosci artista e opera<br>
-      • Con «Riprova» i punti valgono solo se indovini al primo tentativo.<br>
-      Ogni <b>5 punti</b> di fila senza errori (la barra in alto) arriva un'immagine senza aiuti; un errore azzera la barra.</div>
+      • Con «Riprova» il punto vale solo se indovini al primo tentativo.<br>
+      Gli stessi punti (tranne il riconoscimento) riempiono la barra in alto: a <b>5</b> arriva un'immagine senza aiuti; un errore azzera la barra.</div>
     <div class="sg-tab"><button class="on" data-m="img">Immagini</button><button data-m="pt">Punti</button></div>
     <div class="sg-graf" id="sg-g-img">${ultimi.map(([g, d]) => `<div data-g="${g}" data-d="${esc(d.toLocaleDateString('it-IT', { weekday: 'long', day: 'numeric', month: 'long' }))}" data-i="${conta(g)}" data-p="${contaP(g)}"><em>${conta(g) || ''}</em><i style="height:${Math.max(3, 100 * conta(g) / mx)}%"></i><span>${d.getDate()}</span></div>`).join('')}</div>
     <div class="sg-graf" id="sg-g-pt" hidden>${ultimi.map(([g, d]) => `<div data-g="${g}" data-d="${esc(d.toLocaleDateString('it-IT', { weekday: 'long', day: 'numeric', month: 'long' }))}" data-i="${conta(g)}" data-p="${contaP(g)}"><em>${contaP(g) || ''}</em><i style="height:${Math.max(3, 100 * contaP(g) / mxP)}%"></i><span>${d.getDate()}</span></div>`).join('')}</div>
