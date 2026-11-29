@@ -662,7 +662,7 @@ function mostra() {
   if (S.modo === 'sfoglia') S.scoperta = true;
   cartellino();
   pillole();
-  if (S.modo === 'quiz') $('#progresso i').style.width = (100 * S.i / S.lista.length) + '%';
+  if (S.modo === 'quiz') { if (Q && Q.tipo === 'guidato' && !Q.libero) barraG(); else $('#progresso i').style.width = (100 * S.i / S.lista.length) + '%'; }
   if (S.modo === 'quiz' && Q && Q.tipo === 'mc') preparaMC();
 }
 function avvisoImmagine(w) {
@@ -1396,6 +1396,24 @@ function registraG(w, v, f, game) {
     const pos = Math.min(S.i + 8, S.lista.length);
     S.lista.splice(pos, 0, w); Q.pf.splice(pos, 0, { f: 'test', rq: (f.rq || 0) + 1 });
   }
+  serieG(v, f);
+}
+const barraG = () => { const b = $('#progresso i'); if (b && Q && Q.tipo === 'guidato' && !Q.libero) b.style.width = Math.min(100, 20 * (Q.serie || 0)) + '%'; };
+function serieG(v, f) {      // 5 risposte giuste di fila: arriva un'immagine da indovinare senza aiuti; la barra in alto si riempie a ogni giusta e si azzera con un errore
+  if (!Q || Q.tipo !== 'guidato' || Q.libero) return;
+  if (v === 2) { if (!f.sup) Q.serie = (Q.serie || 0) + 1; } else if (v === 0) Q.serie = 0;
+  if (Q.serie >= 5) {
+    const ora = Date.now() / 1000, cur = corrente(), rec = new Set(S.lista.slice(Math.max(0, S.i - 12), S.i + 1).map(x => x.id));
+    const c = dedupG(attive(null)).filter(x => vistaG(x) && !imparata(x) && x.id !== cur.id && !rec.has(x.id)).map(x => [ritardoG(x, ora), x]).sort((a, b) => b[0] - a[0]);
+    if (c.length) {
+      const w = c[Math.floor(Math.random() * Math.min(6, c.length))][1], pos = S.i + 1;
+      S.lista.splice(pos, 0, w); Q.pf.splice(pos, 0, { f: 'test', sup: true, p: { kind: 'auto', game: 'auto', dom: '' } });
+      Q.serie = 5; barraG(); Q.serie = 0;      // la barra resta piena fino alla domanda successiva
+      return;
+    }
+    Q.serie = 0;
+  }
+  barraG();
 }
 function prossimoG() {
   if (Q && Q.tipo === 'guidato' && !Q.libero && S.lista.length - S.i < 30) estendiG();      // tengo sempre una trentina di opere già in coda, così i ritorni restano distanziati
