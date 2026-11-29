@@ -1411,6 +1411,10 @@ function registraG(w, v, f, game) {
 const barraG = () => { const b = $('#progresso i'); if (b && Q && Q.tipo === 'guidato' && !Q.libero) b.style.width = Math.min(100, 20 * (Q.serie || 0)) + '%'; };
 const PT_G = {};      // ogni domanda vale 1 punto; la catena «quale di queste è di…» (4 opere) ne vale 2: 1 per le prime 3 opere riconosciute e 1 per l'artista dell'ultima
 function serieG(v) { if (v === 0 && Q && Q.tipo === 'guidato' && !Q.libero) { Q.serie = 0; barraG(); } }      // un errore azzera la barra
+function malus(n) {      // ogni risposta sbagliata toglie un punto dal totale del giorno (non tocca la barra, che si azzera comunque)
+  if (!Q || Q.tipo !== 'guidato' || Q.libero || !(n > 0)) return;
+  if (!P.pt) P.pt = {}; const g = giorno(); P.pt[g] = (P.pt[g] || 0) - n; salva();
+}
 function punti(n, carica) {      // punti del giorno; con «carica» riempiono anche la barra: a 5 arriva un'immagine senza aiuti
   if (!Q || Q.tipo !== 'guidato' || Q.libero || !(n > 0)) return;
   if (!P.pt) P.pt = {}; const g = giorno(); P.pt[g] = (P.pt[g] || 0) + n; salva();
@@ -1449,7 +1453,7 @@ function rispostaG(k) {
   const ripr = !!(P.opz && P.opz.ripr) && Q && !Q.libero, ok = p.opz[k].ok, w = corrente();
   const chiudi = () => btns.forEach((b, j) => { b.disabled = true; if (p.opz[j].ok) b.classList.add('opz-ok'); else if (j === k) b.classList.add('opz-no'); });
   if (!ok) {
-    Q.serie = 0; barraG();
+    Q.serie = 0; barraG(); if (!p.fase2) malus(1);      // le domande in più (data, città, luogo) non tolgono punti
     if (ripr) { p.err = (p.err || 0) + 1; btns[k].disabled = true; btns[k].classList.add('opz-no'); return; }      // si può riprovare finché non si trova quella giusta
     chiudi(); return finisciG(p.fase2 ? 1 : 0);
   }
@@ -1473,7 +1477,7 @@ function rispostaG(k) {
 }
 function votoG(v) {
   const p = piG(); if (!p || p.kind !== 'auto' || !S.scoperta || p.chiuso) return;
-  p.chiuso = true; registraG(corrente(), v, Q.pf[S.i], 'auto'); if (v >= 1) punti(v === 2 ? 3 : 2, false); prossimoG();
+  p.chiuso = true; registraG(corrente(), v, Q.pf[S.i], 'auto'); if (v >= 1) punti(v === 2 ? 3 : 2, false); else malus(1); prossimoG();
 }
 function preparaG(p) {
   $('#c-dom').textContent = p.kind === 'ovl' || p.kind === 'auto' ? '' : p.dom;
@@ -1513,9 +1517,9 @@ function disegnaQuarto(p, corpo, gr) {
     const b = document.createElement('button'); b.className = 'bt opz'; b.textContent = o.t; b.title = 'Tasto ' + (k + 1); op.append(b);
     b.onclick = () => {
       if (p.chiuso) return;
-      if (!o.ok && P.opz && P.opz.ripr && Q && !Q.libero) { p.err = (p.err || 0) + 1; Q.serie = 0; barraG(); b.disabled = true; b.classList.add('opz-no'); return; }
+      if (!o.ok && P.opz && P.opz.ripr && Q && !Q.libero) { p.err = (p.err || 0) + 1; Q.serie = 0; barraG(); malus(1); b.disabled = true; b.classList.add('opz-no'); return; }
       p.btns.forEach((c, j) => { c.disabled = true; if (p.opz[j].ok) c.classList.add('opz-ok'); });
-      if (!o.ok) b.classList.add('opz-no');
+      if (!o.ok) { b.classList.add('opz-no'); malus(1); }
       rivelata = true; misura(); cap.innerHTML = etichettaOp(w);
       finisciG(o.ok && !p.err ? 2 : 0);
     };
@@ -1549,7 +1553,7 @@ function disegnaOvl(p) {
         o.forEach(i => { const b = document.createElement('button'); b.className = 'bt opz'; b.textContent = ART[i].n; opzDiv.append(b);
           b.onclick = () => {
             if (p.chiuso) return;
-            const ok = i === bers.a; if (ok) punti(1, true);      // artista dell'ultima
+            const ok = i === bers.a; if (ok) punti(1, true); else malus(1);      // artista dell'ultima
             [...opzDiv.children].forEach((c, k) => { c.disabled = true; if (o[k] === bers.a) c.classList.add('opz-ok'); }); if (!ok) b.classList.add('opz-no');
             carte.forEach((c, j) => { if (p.items[j] === bers) { c.classList.add(ok ? 'ok' : 'no'); rivela(j, etichettaOp(bers)); } });
             fine(ok);
@@ -1567,7 +1571,7 @@ function disegnaOvl(p) {
         fatte.add(w); b.classList.add('ok'); rivela(k, etichettaOp(w));
         chiedi();
       } else {
-        b.classList.add('no'); p.errato = true;
+        b.classList.add('no'); p.errato = true; malus(1);
         carte.forEach((c, j) => { if (p.items[j] === bers) c.classList.add('ok'); if (!fatte.has(p.items[j])) rivela(j, etichettaOp(p.items[j])); });
         fine(false);
       }
@@ -1577,7 +1581,7 @@ function disegnaOvl(p) {
       if (p.chiuso) return;
       const ok = p.items[k] === p.giusta;
       carte.forEach((c, j) => { if (p.items[j] === p.giusta) c.classList.add('ok'); rivela(j, etichettaOp(p.items[j])); });
-      if (!ok) b.classList.add('no');
+      if (!ok) { b.classList.add('no'); malus(1); }
       finisciG(ok ? 2 : 0, 'Le altre tre sono di <b>' + esc(ART[p.artista].n) + '</b>.' + dettagliOp(p.giusta));
     });
   } else if (p.game === 'ordina') {
@@ -1590,6 +1594,7 @@ function disegnaOvl(p) {
       if (ord.length < 4) return;
       const ok = ord.every((j, i) => p.items[j] === giusto[i]);
       carte.forEach((c, j) => { c.classList.add(giusto.indexOf(p.items[j]) === ord.indexOf(j) ? 'ok' : 'no'); rivela(j, `<b>${annoG(p.items[j])}</b> · ${esc(p.items[j].t)}, ${esc(ART[p.items[j].a].n)}`); });
+      if (!ok) malus(1);
       finisciG(ok ? 2 : 0, ok ? '' : 'Dalla più antica: ' + giusto.map(annoG).join(' → ') + '.');
     });
     const r = document.createElement('button'); r.className = 'lk'; r.style.cssText = 'display:block;margin:10px auto 0;color:var(--oro2)'; r.textContent = '↺ Ricomincia';
@@ -1614,7 +1619,7 @@ function disegnaOvl(p) {
       if (p.chiuso) return;
       let giuste = 0;
       carte.forEach((c, j) => { const ok = ass[j] === p.items[j].a; if (ok) giuste++; c.classList.remove('sel'); c.classList.add(ok ? 'ok' : 'no'); rivela(j, etichettaOp(p.items[j])); });
-      const n = p.items.length; finisciG(giuste === n ? 2 : 0, giuste === n ? '' : giuste + ' su ' + n + ' giuste.');
+      const n = p.items.length; if (!p.omo) malus(n - giuste); finisciG(giuste === n ? 2 : 0, giuste === n ? '' : giuste + ' su ' + n + ' giuste.');
     };
     agg();
   }
@@ -1793,6 +1798,7 @@ function statGuidato() {
       • «Quale di queste è di…» (4 opere): <b>2 punti</b>, uno per le prime 3 opere e uno per l'artista dell'ultima<br>
       • Se attive, data o data e ubicazione: <b>1 punto in più</b> in tutto, solo se rispondi giusto a tutte<br>
       • Riconoscimento senza aiuti: <b>2</b> se conosci solo l'artista, <b>3</b> se conosci artista e opera<br>
+      • Ogni risposta sbagliata toglie <b>1 punto</b> (con «Riprova», uno per ogni tentativo sbagliato; nel riconoscimento senza aiuti, il tasto «No»). Le domande in più e «Stesso titolo» non tolgono punti<br>
       • Con «Riprova» il punto vale solo se indovini al primo tentativo.<br>
       Gli stessi punti (tranne il riconoscimento) riempiono la barra in alto: a <b>5</b> arriva un'immagine senza aiuti; un errore azzera la barra.</div>
     <div class="sg-tab"><button class="on" data-m="img">Immagini</button><button data-m="pt">Punti</button></div>
