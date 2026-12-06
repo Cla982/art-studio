@@ -465,6 +465,11 @@ details .corpo{padding:0 2px 16px}
     </div>
   </details>
 
+  <details id="sez-account">
+    <summary>Account e sincronizzazione</summary>
+    <div class="corpo" id="acc-corpo"></div>
+  </details>
+
   <details>
     <summary>Preferenze: salva e carica</summary>
     <div class="corpo">
@@ -536,12 +541,13 @@ function applica(d, conStat) {
   if (conStat && d.us && typeof d.us === 'object') P.us = d.us;
   if (conStat && d.pt && typeof d.pt === 'object') P.pt = d.pt;
   if (conStat && d.sx && typeof d.sx === 'object') P.sx = { q: d.sx.q || {}, g: d.sx.g || {}, gg: d.sx.gg || {} };
+  if (typeof d.mt === 'number') P.mt = d.mt;
   if (conStat && d.gd && typeof d.gd === 'object') P.gd = { fatto: !!d.gd.fatto, k0: Math.max(30, +d.gd.k0 || 30), t: +d.gd.t || 0 };
   HO = new Set(P.ho); HA = new Set(P.ha); GR = new Set(P.gr);
 }
 let tSalva = 0;
 function salva() {
-  P.ho = [...HO]; P.ha = [...HA]; P.gr = [...GR];
+  P.ho = [...HO]; P.ha = [...HA]; P.gr = [...GR]; P.mt = Date.now(); programmaSync();
   clearTimeout(tSalva);
   tSalva = setTimeout(() => { try { localStorage.setItem(CHIAVE, JSON.stringify(P)); } catch (e) { brindisi('Non riesco a salvare le preferenze in questo browser'); } }, 200);
 }
@@ -578,6 +584,7 @@ async function avvia() {
   aggiornaTutto();
   nuovaSerie();
   vaiA('inizio', true);
+  disegnaAccount(); if (ACC) sincronizza();
   if ('serviceWorker' in navigator && location.protocol.startsWith('http')) navigator.serviceWorker.register('sw.js').catch(() => {});
 }
 
@@ -2232,6 +2239,76 @@ function cerca() {
 }
 
 /* =========================================================== preferenze */
+/* ================================================================= account e sincronizzazione online */
+const SYNC_URL = 'https://lascimmiapazza.it/art-studio/sync.php'      /* l'app è su GitHub Pages (niente PHP): il salvataggio online sta sull'hosting Register.it */, CHIAVE_ACC = 'art_studio_account';
+let ACC = null, tSync = 0, inSync = false, ultimaSync = 0, errSync = '';
+try { ACC = JSON.parse(localStorage.getItem(CHIAVE_ACC) || 'null'); } catch (e) {}
+const salvaAcc = () => { try { ACC ? localStorage.setItem(CHIAVE_ACC, JSON.stringify(ACC)) : localStorage.removeItem(CHIAVE_ACC); } catch (e) {} };
+async function chiamaSync(corpo) {      // text/plain: niente richiesta preliminare CORS
+  const r = await fetch(SYNC_URL, { method: 'POST', headers: { 'Content-Type': 'text/plain' }, body: JSON.stringify(corpo), cache: 'no-store' });
+  let d = null; try { d = await r.json(); } catch (e) {}
+  if (!d) throw new Error('Il server non risponde correttamente');
+  if (!d.ok) { if (d.esci) { ACC = null; salvaAcc(); disegnaAccount(); } throw new Error(d.err || 'Errore'); }
+  return d;
+}
+function unisciP(a, b) {      // unisce due copie dei progressi senza perdere nulla: per ogni opera vince la risposta più recente; i conteggi giornalieri tengono il massimo
+  if (!b) return a; if (!a) return b;
+  const recente = (+a.mt || 0) >= (+b.mt || 0) ? a : b, m = JSON.parse(JSON.stringify(recente));
+  const perOpera = (x, y, it) => { const o = Object.assign({}, x || {}); for (const [k, v] of Object.entries(y || {})) { const u = o[k]; if (!u || (+(v && v[it]) || 0) > (+(u && u[it]) || 0)) o[k] = v; } return o; };
+  m.st = perOpera(a.st, b.st, 5); m.gl = perOpera(a.gl, b.gl, 1);
+  const massimo = (x, y) => { const o = Object.assign({}, x || {}); for (const [k, v] of Object.entries(y || {})) o[k] = Math.max(+o[k] || 0, +v || 0); return o; };
+  m.us = massimo(a.us, b.us);
+  m.pt = {}; for (const k of new Set([...Object.keys(a.pt || {}), ...Object.keys(b.pt || {})])) { const x = (a.pt || {})[k], y = (b.pt || {})[k]; m.pt[k] = x == null ? y : y == null ? x : Math.max(x, y); }
+  m.seg = Object.assign({}, a.seg || {}, b.seg || {});
+  const ga = a.gd || {}, gb = b.gd || {}; m.gd = { fatto: !!(ga.fatto || gb.fatto), k0: Math.max(+ga.k0 || 30, +gb.k0 || 30), t: Math.max(+ga.t || 0, +gb.t || 0) };
+  if (a.sx || b.sx) { const sa = a.sx || {}, sb = b.sx || {}; m.sx = { q: Object.assign({}, sa.q, sb.q, recente.sx && recente.sx.q), g: Object.assign({}, sa.g, sb.g, recente.sx && recente.sx.g), gg: Object.assign({}, sa.gg, sb.gg, recente.sx && recente.sx.gg) }; }
+  m.mt = Math.max(+a.mt || 0, +b.mt || 0);
+  return m;
+}
+function programmaSync(subito) { if (!ACC) return; clearTimeout(tSync); tSync = setTimeout(sincronizza, subito ? 50 : 20000); }
+async function sincronizza() {
+  if (!ACC || inSync) return; inSync = true; errSync = '';
+  try {
+    const r = await chiamaSync({ az: 'leggi', utente: ACC.u, token: ACC.t });
+    P.ho = [...HO]; P.ha = [...HA]; P.gr = [...GR];
+    const loc = JSON.parse(JSON.stringify(P)), uniti = unisciP(loc, r.dati);
+    if (r.dati) { applica(uniti, true); P.mt = uniti.mt; try { localStorage.setItem(CHIAVE, JSON.stringify(P)); } catch (e) {} AF_CACHE = null; if (vista === 'guidato' && !Q) pagGuidato(); }
+    await chiamaSync({ az: 'scrivi', utente: ACC.u, token: ACC.t, dati: JSON.parse(JSON.stringify(P)) });
+    ultimaSync = Date.now();
+  } catch (e) { errSync = e.message || 'Errore di rete'; }
+  inSync = false; disegnaAccount();
+}
+function disegnaAccount() {
+  const el = $('#acc-corpo'); if (!el) return;
+  if (ACC) {
+    el.innerHTML = `<p class="nota">Collegato come <b style="color:var(--testo)">${esc(ACC.u)}</b>. I progressi si salvano online da soli (circa 20 secondi dopo ogni risposta e quando chiudi l'app) e si uniscono a quelli degli altri dispositivi collegati.</p>
+      <p class="nota">${inSync ? 'Sincronizzazione in corso…' : errSync ? '<span style="color:#e07a6a">Ultimo tentativo non riuscito: ' + esc(errSync) + '</span>' : ultimaSync ? 'Ultima sincronizzazione: ' + new Date(ultimaSync).toLocaleTimeString('it-IT', { hour: '2-digit', minute: '2-digit' }) : 'Non ancora sincronizzato in questa sessione.'}</p>
+      <div class="fila"><button class="secondario" id="acc-sync">Sincronizza ora</button><button class="secondario" id="acc-esci">Esci</button></div>`;
+    el.querySelector('#acc-sync').onclick = () => { sincronizza(); disegnaAccount(); };
+    el.querySelector('#acc-esci').onclick = () => chiedi('Uscire dall\'account? I progressi restano su questo dispositivo e online, ma smettono di sincronizzarsi finché non accedi di nuovo.', 'Esci', async () => {
+      try { await sincronizza(); await chiamaSync({ az: 'esci', utente: ACC.u, token: ACC.t }); } catch (e) {}
+      ACC = null; salvaAcc(); disegnaAccount(); brindisi('Uscito dall\'account'); });
+    return;
+  }
+  el.innerHTML = `<p class="nota">Crea un account per salvare i progressi online e continuare il percorso da altri dispositivi. I progressi già fatti su questo dispositivo non si perdono: vengono caricati e uniti a quelli dell'account.</p>
+    <input id="acc-u" placeholder="Nome utente" autocomplete="username" autocapitalize="none" spellcheck="false" style="width:100%;margin:4px 0">
+    <input id="acc-p" type="password" placeholder="Password (almeno 6 caratteri)" autocomplete="current-password" style="width:100%;margin:4px 0">
+    <div class="fila"><button class="primario" id="acc-in">Accedi</button><button class="secondario" id="acc-reg">Crea account</button></div>
+    <p class="nota" id="acc-msg"></p>`;
+  const vai = async az => {
+    const u = el.querySelector('#acc-u').value.trim().toLowerCase(), pw = el.querySelector('#acc-p').value, msg = el.querySelector('#acc-msg');
+    msg.textContent = az === 'registra' ? 'Creo l\'account…' : 'Accesso…';
+    try {
+      const r = await chiamaSync({ az, utente: u, password: pw });
+      ACC = { u, t: r.token }; salvaAcc();
+      await sincronizza();
+      brindisi(az === 'registra' ? 'Account creato: progressi salvati online' : 'Accesso fatto: progressi uniti');
+    } catch (e) { msg.textContent = e.message; }
+  };
+  el.querySelector('#acc-in').onclick = () => vai('accedi');
+  el.querySelector('#acc-reg').onclick = () => vai('registra');
+}
+document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden' && ACC && tSync) { clearTimeout(tSync); tSync = 0; sincronizza(); } });
 function pacchetto(conStat) { const d = { app: 'art-studio', v: 1, liv: P.liv, det: P.det, forme: P.forme, ho: [...HO], ha: [...HA], gr: [...GR], rip: !!P.rip, opz: P.opz }; d.ospiti = !!P.ospiti; if (conStat) { d.st = P.st; d.gd = P.gd; d.gl = P.gl; d.seg = P.seg; d.sx = P.sx; d.us = P.us; d.pt = P.pt; d.salvato = new Date().toISOString(); } return d; }
 function esporta() {
   const b = new Blob([JSON.stringify(pacchetto(true))], { type: 'application/json' }), a = document.createElement('a');
