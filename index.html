@@ -1171,11 +1171,11 @@ function artistiFiltro() {      // artisti presenti nelle opere del filtro attiv
   const s = new Set(attive(null).map(x => x.a)); AF_CACHE = { s: s.size >= 6 && s.size < ART.length * 0.9 ? s : null };
   return AF_CACHE.s;
 }
-function opzioniMC(w, d) {      // d: 0 = preferisce artisti di altre scuole, 2 = (default) preferisce la stessa scuola; in ogni caso stesso decennio
+function opzioniMC(w, d, escludi) {      // escludi: Set di artisti da non proporre      // d: 0 = preferisce artisti di altre scuole, 2 = (default) preferisce la stessa scuola; in ogni caso stesso decennio
   const F = finestre(), a0 = ART[w.a];
   const y = annoG(w) || w.y || (F[w.a] ? (F[w.a][0] + F[w.a][1]) / 2 : 0);
   const AF = artistiFiltro();
-  const ok0 = a => a.i !== w.a && !a.x && !fuori(a) && !HA.has(a.n) && F[a.i];
+  const ok0 = a => a.i !== w.a && !(escludi && escludi.has(a.i)) && !a.x && !fuori(a) && !HA.has(a.n) && F[a.i];
   let cand = [];
   for (const ok of AF ? [a => ok0(a) && AF.has(a.i), ok0] : [ok0]) {      // prima solo artisti del filtro, poi (se non bastano) tutti
     cand = [];
@@ -1577,7 +1577,7 @@ function disegnaOvl(p) {
         bers = resto[0]; $('#g-dom').textContent = 'Di chi è l\'ultima opera?';
         opzDiv = document.createElement('div'); opzDiv.style.cssText = 'display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:12px auto 0;width:100%;max-width:560px';
         corpo.append(opzDiv);
-        const o = opzioniMC(bers, 1);
+        const o = opzioniMC(bers, 1, new Set(p.items.filter(x => x !== bers).map(x => x.a)));      // niente artisti delle opere già indovinate
         o.forEach(i => { const b = document.createElement('button'); b.className = 'bt opz'; b.textContent = ART[i].n; opzDiv.append(b);
           b.onclick = () => {
             if (p.chiuso) return;
@@ -2300,16 +2300,23 @@ const ICONA_PROFILO = '<svg width="20" height="20" viewBox="0 0 24 24" fill="non
 function disegnaAccount() {
   const b = $('#b-profilo'); if (b) { b.classList.toggle('dentro', !!ACC); b.innerHTML = ACC ? esc(ACC.u[0].toUpperCase()) : ICONA_PROFILO; b.title = ACC ? 'Profilo: ' + ACC.u : 'Accedi o crea un account'; }
   const el = $('#acc-corpo'); if (!el) return;
-  const af = document.activeElement; if (af && af.tagName === 'INPUT' && el.contains(af)) return;      // non cancello quello che si sta scrivendo
+  const af = document.activeElement; if (af && af.tagName === 'INPUT' && el.contains(af)) return;
+  if (ACC && scaricoArch && $('#arch-bar')) return;      // scaricamento in corso: non ridisegno il pannello      // non cancello quello che si sta scrivendo
   if (ACC) {
     el.innerHTML = `<p class="nota">Collegato come <b style="color:var(--testo)">${esc(ACC.u)}</b>. Progressi, filtri e opzioni si salvano online da soli (circa 20 secondi dopo ogni risposta e quando chiudi l'app) e si uniscono a quelli degli altri dispositivi collegati.</p>
       <p class="nota">${inSync ? 'Sincronizzazione in corso…' : errSync ? '<span style="color:#e07a6a">Ultimo tentativo non riuscito: ' + esc(errSync) + '</span>' : ultimaSync ? 'Ultima sincronizzazione: ' + new Date(ultimaSync).toLocaleTimeString('it-IT', { hour: '2-digit', minute: '2-digit' }) : 'Non ancora sincronizzato in questa sessione.'}</p>
-      <p class="nota" style="margin-bottom:2px">Email per recuperare la password${ACC.e ? '' : ' <b style="color:#e07a6a">(non impostata: senza, la password non si può recuperare)</b>'}:</p>
+      <p class="nota" style="margin-bottom:2px">Email (facoltativa: serve solo per ricontattarti se dimentichi la password):</p>
       <div style="display:flex;gap:6px;align-items:center"><input id="acc-e" type="email" value="${esc(ACC.e || '')}" placeholder="nome@esempio.it" autocomplete="email" style="flex:1"><button class="secondario" id="acc-e-ok">Salva</button></div>
+      <p class="nota" style="margin:10px 0 2px">Cambia password:</p>
+      <div style="display:flex;gap:6px;align-items:center"><input id="acc-np" type="password" placeholder="Nuova password" autocomplete="new-password" style="flex:1"><button class="secondario" id="acc-np-ok">Cambia</button></div>
       <p class="nota" id="acc-msg"></p>
-      <div class="fila"><button class="secondario" id="acc-sync">Sincronizza ora</button><button class="secondario" id="acc-esci">Esci</button></div>`;
+      <div class="fila"><button class="secondario" id="acc-sync">Sincronizza ora</button><button class="secondario" id="acc-esci">Esci</button></div>
+      <h2 style="margin:18px 0 6px;font-size:19px">Opere sul telefono</h2>
+      <div id="arch-corpo"><p class="nota">Controllo l'archivio…</p></div>`;
+    disegnaArchivio();
     el.querySelector('#acc-sync').onclick = () => { sincronizza(); disegnaAccount(); };
     el.querySelector('#acc-e-ok').onclick = async () => { const msg = el.querySelector('#acc-msg'); try { const r = await chiamaSync({ az: 'email', utente: ACC.u, token: ACC.t, email: el.querySelector('#acc-e').value.trim() }); ACC.e = r.email; salvaAcc(); disegnaAccount(); brindisi(r.email ? 'Email salvata' : 'Email tolta'); } catch (e) { msg.textContent = e.message; } };
+    el.querySelector('#acc-np-ok').onclick = async () => { const msg = el.querySelector('#acc-msg'); try { await chiamaSync({ az: 'password', utente: ACC.u, token: ACC.t, password: el.querySelector('#acc-np').value }); el.querySelector('#acc-np').value = ''; brindisi('Password cambiata'); msg.textContent = ''; } catch (e) { msg.textContent = e.message; } };
     el.querySelector('#acc-esci').onclick = () => chiedi('Uscire dall\'account? I progressi restano su questo dispositivo e online, ma smettono di sincronizzarsi finché non accedi di nuovo.', 'Esci', async () => {
       try { await sincronizza(); await chiamaSync({ az: 'esci', utente: ACC.u, token: ACC.t }); } catch (e) {}
       ACC = null; salvaAcc(); disegnaAccount(); brindisi('Uscito dall\'account'); });
@@ -2318,22 +2325,19 @@ function disegnaAccount() {
   el.innerHTML = `<p class="nota">Accedi o crea un account per salvare progressi e filtri online e continuare da altri dispositivi. Quello che hai già fatto su questo dispositivo non si perde: viene unito all'account.</p>
     <input id="acc-u" placeholder="Nome utente" autocomplete="username" autocapitalize="none" spellcheck="false">
     <input id="acc-p" type="password" placeholder="Password (almeno 6 caratteri)" autocomplete="current-password">
-    <input id="acc-e" type="email" placeholder="Email (solo per creare l'account: serve a recuperare la password)" autocomplete="email">
+    <input id="acc-e" type="email" placeholder="Email (facoltativa, solo per creare l'account)" autocomplete="email">
     <div class="fila"><button class="primario" id="acc-in">Accedi</button><button class="secondario" id="acc-reg">Crea account</button></div>
     <p class="nota"><button class="lk-s" id="acc-dim">Password dimenticata?</button></p>
     <div id="acc-rec" hidden>
-      <p class="nota">Ti mando un codice all'email dell'account. Scrivi sopra il nome utente (o l'email) e premi «Invia codice».</p>
-      <div class="fila"><button class="secondario" id="acc-cod">Invia codice</button></div>
-      <input id="acc-c" inputmode="numeric" placeholder="Codice ricevuto (6 cifre)">
-      <input id="acc-np" type="password" placeholder="Nuova password" autocomplete="new-password">
-      <div class="fila"><button class="primario" id="acc-nuova">Imposta la nuova password</button></div>
+      <p class="nota">Scrivi sopra il tuo nome utente e come ricontattarti: l'amministratore riceve la richiesta e ti manda una password temporanea, che poi potrai cambiare dal profilo.</p>
+      <input id="acc-ct" placeholder="Email o telefono per ricontattarti">
+      <div class="fila"><button class="secondario" id="acc-aiuto">Invia la richiesta</button></div>
     </div>
     <p class="nota" id="acc-msg"></p>`;
   const v = s => el.querySelector(s).value.trim(), msg = el.querySelector('#acc-msg');
   const entra = async r => { ACC = { u: r.utente, t: r.token, e: r.email || '' }; salvaAcc(); await sincronizza(); };
   const vai = async az => {
     const u = v('#acc-u').toLowerCase(), pw = el.querySelector('#acc-p').value, em = v('#acc-e');
-    if (az === 'registra' && !em && !confirm('Senza email non potrai recuperare la password se la dimentichi. Creare l\'account lo stesso?')) return;
     msg.textContent = az === 'registra' ? 'Creo l\'account…' : 'Accesso…';
     try {
       const r = await chiamaSync({ az, utente: u, password: pw, email: em });
@@ -2344,19 +2348,59 @@ function disegnaAccount() {
   el.querySelector('#acc-in').onclick = () => vai('accedi');
   el.querySelector('#acc-reg').onclick = () => vai('registra');
   el.querySelector('#acc-dim').onclick = () => { el.querySelector('#acc-rec').hidden = false; };
-  let chi = '';
-  el.querySelector('#acc-cod').onclick = async () => {
+  el.querySelector('#acc-aiuto').onclick = async () => {
     msg.textContent = 'Invio…';
-    try { const r = await chiamaSync({ az: 'recupera', utente: v('#acc-u').toLowerCase() }); chi = r.utente; el.querySelector('#acc-u').value = r.utente; msg.textContent = 'Codice inviato a ' + r.email + ' (guarda anche nello spam).'; }
-    catch (e) { msg.textContent = e.message; }
-  };
-  el.querySelector('#acc-nuova').onclick = async () => {
-    const u = chi || v('#acc-u').toLowerCase();
-    try { const r = await chiamaSync({ az: 'reimposta', utente: u, codice: v('#acc-c'), password: el.querySelector('#acc-np').value }); await entra({ utente: u, token: r.token }); brindisi('Password cambiata: sei dentro'); }
+    try { await chiamaSync({ az: 'aiuto', utente: v('#acc-u').toLowerCase(), contatto: v('#acc-ct') }); msg.textContent = 'Richiesta inviata: riceverai una password temporanea.'; el.querySelector('#acc-rec').hidden = true; }
     catch (e) { msg.textContent = e.message; }
   };
 }
 document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden' && ACC && tSync) { clearTimeout(tSync); tSync = 0; sincronizza(); } });
+/* archivio delle opere famose sull'hosting: chi è registrato può salvarle sul dispositivo per vederle senza rete */
+const IMG_BASE = 'https://lascimmiapazza.it/art-studio/img/';
+let INDICE_IMG = null, scaricoArch = null;
+const mb = b => b >= 1e9 ? (b / 1e9).toFixed(2).replace('.', ',') + ' GB' : num(Math.max(1, Math.round(b / 1e6))) + ' MB';
+async function disegnaArchivio() {
+  const el = $('#arch-corpo'); if (!el || !ACC) return;
+  if (!INDICE_IMG) { try { const r = await fetch(IMG_BASE + 'indice.json', { cache: 'no-cache' }); INDICE_IMG = r.ok ? (await r.json()).img : null; } catch (e) {} }
+  if (!INDICE_IMG) { el.innerHTML = '<p class="nota">L\'archivio delle immagini non è ancora disponibile.</p>'; return; }
+  const ids = Object.keys(INDICE_IMG).filter(id => PER_ID.has(id) && (PER_ID.get(id).fl & F_FAMOSA));
+  const mancano = ids.filter(id => !SALVATE.has(id)), peso = mancano.reduce((t, id) => t + INDICE_IMG[id], 0), presenti = ids.length - mancano.length;
+  const pesoPres = ids.filter(id => SALVATE.has(id)).reduce((t, id) => t + INDICE_IMG[id], 0);
+  if (scaricoArch) return;
+  el.innerHTML = `<p class="nota">Puoi salvare sul dispositivo le <b style="color:var(--testo)">${num(ids.length)}</b> opere più famose, per vederle anche senza rete e caricarle più in fretta.</p>
+    <p class="nota">Sul dispositivo: <b style="color:var(--testo)">${num(presenti)}</b> di ${num(ids.length)}${presenti ? ' (' + mb(pesoPres) + ')' : ''}.${mancano.length ? ' Da scaricare: ' + num(mancano.length) + ' immagini, circa <b style="color:var(--testo)">' + mb(peso) + '</b>.' : ' Ci sono tutte.'}</p>
+    <div class="fila">${mancano.length ? `<button class="primario" id="arch-via">${presenti ? 'Completa lo scaricamento' : 'Scarica'} (${mb(peso)})</button>` : ''}${SALVATE.size ? '<button class="secondario pericolo" id="arch-canc">Cancella le immagini scaricate</button>' : ''}</div>
+    <p class="nota" id="arch-stato"></p>`;
+  if ($('#arch-via')) $('#arch-via').onclick = () => chiedi(`Scaricare ${num(mancano.length)} immagini, circa ${mb(peso)}?\nMeglio con il Wi-Fi. Puoi fermarti e riprendere quando vuoi.`, 'Scarica', () => scaricaArchivio(mancano, peso));
+  if ($('#arch-canc')) $('#arch-canc').onclick = () => chiedi(`Cancellare le ${num(SALVATE.size)} immagini scaricate su questo dispositivo?\nProgressi, filtri e account restano come sono.`, 'Cancella', async () => {
+    await dbFai('readwrite', s => s.clear()); SALVATE.clear(); disegnaArchivio(); offlineCorpo(); brindisi('Immagini scaricate cancellate'); });
+}
+async function scaricaArchivio(lista, peso) {
+  const el = $('#arch-corpo'); if (!el) return;
+  if (navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(() => {});
+  scaricoArch = { stop: false };
+  el.innerHTML = `<div class="barretta" style="height:12px;margin:8px 0"><i id="arch-bar" style="width:0;background:var(--oro)"></i></div><p class="nota" id="arch-stato">Inizio…</p><div class="fila"><button class="secondario" id="arch-stop">Ferma</button></div>`;
+  $('#arch-stop').onclick = () => { scaricoArch.stop = true; $('#arch-stop').disabled = true; };
+  let k = 0, fatte = 0, err = 0, byte = 0, spazio = false;
+  const lavora = async () => {
+    while (k < lista.length && !scaricoArch.stop) {
+      const id = lista[k++];
+      try {
+        const r = await fetch(IMG_BASE + id + '.jpg', { mode: 'cors', credentials: 'omit' });
+        if (!r.ok) throw 0;
+        const b = await r.blob();
+        if (await dbFai('readwrite', s => s.put(b, id)) == null) { spazio = true; scaricoArch.stop = true; break; }
+        SALVATE.add(id); fatte++; byte += INDICE_IMG[id] || b.size;
+      } catch (e) { err++; if (err > 30 && fatte === 0) scaricoArch.stop = true; }
+      const bar = $('#arch-bar'), st = $('#arch-stato');
+      if (bar) bar.style.width = (100 * (fatte + err) / lista.length).toFixed(1) + '%';
+      if (st && (fatte + err) % 5 === 0) st.textContent = `${num(fatte)} di ${num(lista.length)} · ${mb(byte)} di ${mb(peso)}${err ? ' · ' + num(err) + ' non riuscite' : ''}`;
+    }
+  };
+  await Promise.all([lavora(), lavora(), lavora(), lavora()]);
+  const fermato = scaricoArch.stop; scaricoArch = null; disegnaArchivio();
+  brindisi(spazio ? 'Spazio esaurito sul dispositivo: ' + num(fatte) + ' immagini salvate' : err > 30 && !fatte ? 'Non riesco a scaricare dall\'archivio' : fermato ? 'Fermato a ' + num(fatte) + ' immagini: puoi riprendere' : 'Fatto: ' + num(fatte) + ' immagini salvate' + (err ? ', ' + num(err) + ' non riuscite' : ''));
+}
 function pacchetto(conStat) { const d = { app: 'art-studio', v: 1, liv: P.liv, det: P.det, forme: P.forme, ho: [...HO], ha: [...HA], gr: [...GR], rip: !!P.rip, opz: P.opz }; d.ospiti = !!P.ospiti; if (conStat) { d.st = P.st; d.gd = P.gd; d.gl = P.gl; d.seg = P.seg; d.sx = P.sx; d.us = P.us; d.pt = P.pt; d.salvato = new Date().toISOString(); } return d; }
 function esporta() {
   const b = new Blob([JSON.stringify(pacchetto(true))], { type: 'application/json' }), a = document.createElement('a');
