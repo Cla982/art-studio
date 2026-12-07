@@ -2356,7 +2356,7 @@ function disegnaAccount() {
 }
 document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden' && ACC && tSync) { clearTimeout(tSync); tSync = 0; sincronizza(); } });
 /* archivio delle opere famose sull'hosting: chi è registrato può salvarle sul dispositivo per vederle senza rete */
-const IMG_BASE = 'https://lascimmiapazza.it/art-studio/img/';
+const IMG_BASE = 'https://lascimmiapazza.it/art-studio/img.php?f=';      // img.php legge da art-studio/img/ e aggiunge il permesso CORS
 let INDICE_IMG = null, scaricoArch = null;
 const mb = b => b >= 1e9 ? (b / 1e9).toFixed(2).replace('.', ',') + ' GB' : num(Math.max(1, Math.round(b / 1e6))) + ' MB';
 async function disegnaArchivio() {
