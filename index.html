@@ -462,8 +462,13 @@ details .corpo{padding:0 2px 16px}
   <details id="sez-musei">
     <summary>Musei e chiese</summary>
     <div class="corpo">
-      <p class="nota">Scegli una sede per vedere tutte le sue opere e studiare solo quelle. La Pinacoteca di Brera comprende anche gli artisti fuori dal tuo elenco.</p>
+      <p class="nota">L'occhio include o esclude le opere di quella sede, anche nell'apprendimento guidato. Il nome apre le sue opere. Per studiare solo alcuni musei: «Escludi tutti», poi riattiva quelli che vuoi.</p>
       <input type="search" id="filtro-musei" placeholder="Filtra per nome o città…" autocomplete="off">
+      <div class="fila">
+        <button class="secondario" id="mus-tutti">Includi tutti</button>
+        <button class="secondario" id="mus-nessuno">Escludi tutti</button>
+      </div>
+      <p class="nota" id="mus-stato" style="margin:6px 0 0"></p>
       <div id="lista-musei" style="max-height:46vh;overflow:auto;margin-top:8px"></div>
     </div>
   </details>
@@ -546,8 +551,9 @@ const LIVELLI = [['fam', 'Più famose'], ['tutte', 'Tutte']];
 /* ================================================================= stato */
 let C = null;              // catalogo
 let OPERE = [], ART = [], SEDI = [], PER_ID = new Map();
-let P = { v: 1, liv: 'tutte', det: false, forme: [1, 1, 1, 0], ho: [], ha: [], st: {}, ordine: 'alfa', salva: false, ospiti: false, gr: [], rip: false, gd: { fatto: false, k0: 30, t: 0 }, gl: {}, seg: {}, sx: null, us: {}, pt: {}, opz: { data: 0, ubi: 0, ripr: false } };
-let HO = new Set(), HA = new Set(), GR = new Set(), GC = {}, RC = 0;
+let P = { v: 1, liv: 'tutte', det: false, forme: [1, 1, 1, 0], ho: [], ha: [], hs: [], st: {}, ordine: 'alfa', salva: false, ospiti: false, gr: [], rip: false, gd: { fatto: false, k0: 30, t: 0 }, gl: {}, seg: {}, sx: null, us: {}, pt: {}, opz: { data: 0, ubi: 0, ripr: false } };
+const kS = s => s.n + '|' + (s.c || '');      // chiave di una sede (nome + città: ci sono chiese omonime in città diverse)
+let HO = new Set(), HA = new Set(), HS = new Set(), GR = new Set(), GC = {}, RC = 0;
 let vista = 'studio';
 let fuoco = null;          // {tipo:'artista'|'sede'|'citta'|'lista', valore, etichetta}
 const S = { modo: 'studio', lista: [], i: 0, scoperta: false, ritorno: null };   // palco
@@ -562,6 +568,7 @@ function applica(d, conStat) {
   if (Array.isArray(d.forme) && d.forme.length === 4) P.forme = d.forme.map(x => x ? 1 : 0);
   if (Array.isArray(d.ho)) P.ho = d.ho.filter(x => typeof x === 'string');
   if (Array.isArray(d.ha)) P.ha = d.ha.filter(x => typeof x === 'string');
+  if (Array.isArray(d.hs)) P.hs = d.hs.filter(x => typeof x === 'string');
   if (typeof d.salva === 'boolean') P.salva = d.salva;
   if (typeof d.ospiti === 'boolean') P.ospiti = d.ospiti;
   if (Array.isArray(d.gr)) P.gr = d.gr.filter(x => typeof x === 'string');
@@ -577,13 +584,13 @@ function applica(d, conStat) {
   if (typeof d.mf === 'number') P.mf = d.mf;
   if (d.usFix) P.usFix = 1;
   if (conStat && d.gd && typeof d.gd === 'object') P.gd = { fatto: !!d.gd.fatto, k0: Math.max(30, +d.gd.k0 || 30), t: +d.gd.t || 0 };
-  HO = new Set(P.ho); HA = new Set(P.ha); GR = new Set(P.gr);
+  HO = new Set(P.ho); HA = new Set(P.ha); HS = new Set(P.hs || []); GR = new Set(P.gr);
 }
 let tSalva = 0;
 let ultImp = null;
-const impostazioni = () => JSON.stringify([P.liv, P.det, P.forme, [...HO].sort(), [...HA].sort(), [...GR].sort(), !!P.rip, P.opz, !!P.ospiti]);
+const impostazioni = () => JSON.stringify([P.liv, P.det, P.forme, [...HO].sort(), [...HA].sort(), [...HS].sort(), [...GR].sort(), !!P.rip, P.opz, !!P.ospiti]);
 function salva() {
-  P.ho = [...HO]; P.ha = [...HA]; P.gr = [...GR]; P.mt = Date.now();
+  P.ho = [...HO]; P.ha = [...HA]; P.hs = [...HS]; P.gr = [...GR]; P.mt = Date.now();
   const imp = impostazioni(); if (imp !== ultImp) { if (ultImp !== null) P.mf = Date.now(); ultImp = imp; }      // filtri e opzioni: tempo dell'ultima modifica, per sapere quale dispositivo ha quelli giusti
   programmaSync();
   clearTimeout(tSalva);
@@ -662,7 +669,7 @@ function nelFuoco(w, f) {
 /* opere attive: quelle che possono uscire nello studio e nei quiz */
 function attive(f = fuoco) {
   // con il fuoco su un artista lo si studia anche se è nascosto
-  return OPERE.filter(w => nelFuoco(w, f) && nelLivello(w) && !HO.has(w.id) && (f && (f.tipo === 'artista' || f.tipo === 'multi') ? true : !HA.has(ART[w.a].n)) && (f ? true : !fuori(ART[w.a])) && ((f && f.tipo !== 'sede' && f.tipo !== 'citta') ? true : tema(w)));
+  return OPERE.filter(w => nelFuoco(w, f) && nelLivello(w) && !HO.has(w.id) && (f && (f.tipo === 'artista' || f.tipo === 'multi') ? true : !HA.has(ART[w.a].n)) && (f && (f.tipo === 'sede' || f.tipo === 'citta') ? true : !HS.has(kS(SEDI[w.s]))) && (f ? true : !fuori(ART[w.a])) && ((f && f.tipo !== 'sede' && f.tipo !== 'citta') ? true : tema(w)));
 }
 
 /* ================================================================= palco */
@@ -2204,7 +2211,13 @@ function costruisciCassetto() {
     else if (e.target.closest('.nome')) apriGriglia({ tipo: 'artista', valore: a.i });
   };
   $('#filtro-musei').oninput = listaMusei;
-  $('#lista-musei').onclick = e => { const b = e.target.closest('.esito'); if (b) apriGriglia({ tipo: 'sede', valore: +b.dataset.v }); };
+  $('#lista-musei').onclick = e => {
+    const r = e.target.closest('.riga-art'); if (!r) return; const s = SEDI[+r.dataset.v];
+    if (e.target.closest('.occhio')) { HS.has(kS(s)) ? HS.delete(kS(s)) : HS.add(kS(s)); cambioFiltri(); }
+    else if (e.target.closest('.nome')) apriGriglia({ tipo: 'sede', valore: +r.dataset.v });
+  };
+  $('#mus-tutti').onclick = () => { HS.clear(); cambioFiltri(); };
+  $('#mus-nessuno').onclick = () => chiedi('Escludere tutti i musei e le chiese? Poi potrai riattivare solo quelli che vuoi studiare.', 'Escludi tutti', () => { SEDI.forEach(s => HS.add(kS(s))); cambioFiltri(); });
   $('#cerca').oninput = cerca;
   $('#esiti').onclick = e => {
     const b = e.target.closest('.esito'); if (!b) return;
@@ -2290,9 +2303,14 @@ function aggiornaTutto() { AF_CACHE = null;
 function listaMusei() {
   const q = piano($('#filtro-musei').value.trim()), n = new Map();
   for (const w of OPERE) if (nelLivello(w)) n.set(w.s, (n.get(w.s) || 0) + 1);
-  let l = [...n.entries()].filter(([i]) => SEDI[i].n !== 'Collezione privata' && (!q || piano(SEDI[i].n + ' ' + SEDI[i].c).includes(q)));
+  let l = [...n.entries()].filter(([i]) => (!q || piano(SEDI[i].n + ' ' + SEDI[i].c).includes(q)));
   l.sort((a, b) => (SEDI[b[0]].n === 'Pinacoteca di Brera') - (SEDI[a[0]].n === 'Pinacoteca di Brera') || b[1] - a[1]);
-  $('#lista-musei').innerHTML = l.slice(0, 60).map(([i, k]) => `<button class="esito" data-v="${i}">${esc(SEDI[i].n)}<small>${esc(SEDI[i].c || '')} · ${num(k)} opere</small></button>`).join('') || '<p class="nota">Nessuna sede con questo nome.</p>';
+  l.sort((a, b) => HS.has(kS(SEDI[a[0]])) - HS.has(kS(SEDI[b[0]])));      // prima quelle incluse
+  $('#lista-musei').innerHTML = l.slice(0, q ? 200 : 80).map(([i, k]) => { const off = HS.has(kS(SEDI[i]));
+    return `<div class="riga-art${off ? ' off' : ''}" data-v="${i}"><button class="occhio" aria-pressed="${!off}" title="${off ? 'Esclusa: tocca per includerla' : 'Inclusa: tocca per escluderla'}">${off ? '✕' : '👁'}</button><button class="nome" title="Apri le opere">${esc(SEDI[i].n)}<small style="display:block;color:var(--tenue);font-size:11.5px;font-weight:400">${esc(SEDI[i].c || '')}</small></button><span class="q">${num(k)}</span></div>`; }).join('') || '<p class="nota">Nessuna sede con questo nome.</p>';
+  const nInc = [...n.keys()].filter(i => !HS.has(kS(SEDI[i]))).length;
+  $('#mus-stato').textContent = HS.size ? `Filtro attivo: ${num(nInc)} sedi incluse su ${num(n.size)}.` : '';
+  const sm = $('#sez-musei summary'); if (sm) sm.innerHTML = 'Musei e chiese' + (HS.size ? ' <span style="color:var(--oro2);font-weight:400">· filtro attivo</span>' : '');
 }
 function listaArtisti() {
   const q = piano($('#filtro-artisti').value.trim());
@@ -2355,7 +2373,7 @@ async function sincronizza() {
   if (!ACC || inSync) return; inSync = true; errSync = '';
   try {
     const r = await chiamaSync({ az: 'leggi', utente: ACC.u, token: ACC.t });
-    P.ho = [...HO]; P.ha = [...HA]; P.gr = [...GR];
+    P.ho = [...HO]; P.ha = [...HA]; P.hs = [...HS]; P.gr = [...GR];
     const loc = JSON.parse(JSON.stringify(P)), uniti = unisciP(loc, r.dati);
     if (r.email !== undefined) { ACC.e = r.email; salvaAcc(); }
     if (r.dati) {
@@ -2476,7 +2494,7 @@ async function scaricaArchivio(lista, peso) {
   const fermato = scaricoArch.stop; scaricoArch = null; disegnaArchivio();
   brindisi(spazio ? 'Spazio esaurito sul dispositivo: ' + num(fatte) + ' immagini salvate' : err > 30 && !fatte ? 'Non riesco a scaricare dall\'archivio' : fermato ? 'Fermato a ' + num(fatte) + ' immagini: puoi riprendere' : 'Fatto: ' + num(fatte) + ' immagini salvate' + (err ? ', ' + num(err) + ' non riuscite' : ''));
 }
-function pacchetto(conStat) { const d = { app: 'art-studio', v: 1, liv: P.liv, det: P.det, forme: P.forme, ho: [...HO], ha: [...HA], gr: [...GR], rip: !!P.rip, opz: P.opz }; d.ospiti = !!P.ospiti; if (conStat) { d.st = P.st; d.gd = P.gd; d.gl = P.gl; d.seg = P.seg; d.sx = P.sx; d.us = P.us; d.pt = P.pt; d.salvato = new Date().toISOString(); } return d; }
+function pacchetto(conStat) { const d = { app: 'art-studio', v: 1, liv: P.liv, det: P.det, forme: P.forme, ho: [...HO], ha: [...HA], hs: [...HS], gr: [...GR], rip: !!P.rip, opz: P.opz }; d.ospiti = !!P.ospiti; if (conStat) { d.st = P.st; d.gd = P.gd; d.gl = P.gl; d.seg = P.seg; d.sx = P.sx; d.us = P.us; d.pt = P.pt; d.salvato = new Date().toISOString(); } return d; }
 function esporta() {
   const b = new Blob([JSON.stringify(pacchetto(true))], { type: 'application/json' }), a = document.createElement('a');
   a.href = URL.createObjectURL(b); a.download = 'art-studio-preferenze-' + new Date().toISOString().slice(0, 10) + '.json';
