@@ -157,6 +157,18 @@ a{color:inherit}
 #c-mc{flex:1}
 #c-mc .opz-g{display:grid;grid-template-columns:1fr 1fr;gap:6px}
 .bt.opz{white-space:normal;line-height:1.2;padding:9px 8px;min-height:40px}
+.g-opz{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:12px auto 0;width:100%;max-width:760px}
+.g-vista{display:flex;width:fit-content;align-items:center;gap:7px;margin:0 auto 2px;background:var(--fondo3);border:1px solid var(--oro);color:var(--oro2);border-radius:20px;padding:7px 16px;font-size:14px;font-weight:600}
+@media (min-width:761px){      /* tablet e pc: risposte grandi, centrate e uguali in tutti i giochi */
+  .bt.opz{font-size:17px;min-height:58px;padding:12px 10px;border-radius:10px}
+  #fascia:has(#c-mc:not([hidden])){flex-direction:column;align-items:center;gap:8px}
+  #fascia:has(#c-mc:not([hidden])) #sinistra{max-width:min(760px,100%);align-self:center}
+  #fascia:has(#c-mc:not([hidden])) #comandi{width:min(760px,100%);align-self:center}
+  #fascia:has(#c-mc:not([hidden])) #c-domanda{text-align:center!important;font-size:13px}
+  #c-mc .opz-g{gap:10px}
+  .g-zoom{width:38px;height:38px}.g-zoom svg{width:20px;height:20px}
+  .g-vista{font-size:16px;padding:9px 20px}
+}
 .bt.opz:disabled{opacity:1}
 .bt.opz-ok{background:#4f8a48f0;border-color:transparent;color:#fff}
 .bt.opz-no{background:#c9584af0;border-color:transparent;color:#fff}
@@ -171,9 +183,9 @@ a{color:inherit}
 .g-card img{width:100%;height:24vh;max-height:210px;min-height:110px;object-fit:contain;background:#0006;border-radius:6px;display:block}
 /* giochi a più immagini: le immagini occupano lo spazio disponibile (telefono, tablet, pc) */
 .g-gr.n2 .g-card img,.g-gr.n3 .g-card img,.g-gr.n4 .g-card img{max-height:none;height:var(--gh)}
-.g-gr.n2{--gh:max(150px,min(62vh,calc(100dvh - 400px)))}
+.g-gr.n2{--gh:max(150px,min(60vh,calc(100dvh - 450px)))}
 .g-gr.n3{--gh:max(130px,calc((100dvh - 440px) / 2))}
-.g-gr.n4{--gh:max(120px,calc((100dvh - 470px) / 2))}
+.g-gr.n4{--gh:max(120px,calc((100dvh - 520px) / 2))}
 @media (min-aspect-ratio:5/4) and (min-width:800px){      /* schermo orizzontale (pc, tablet girato): tutte le immagini su una riga */
   .g-gr.n3{grid-template-columns:repeat(3,1fr)}.g-gr.n4{grid-template-columns:repeat(4,1fr)}
   .g-gr.n2{--gh:max(180px,calc(100dvh - 380px))}.g-gr.n3,.g-gr.n4{--gh:max(160px,calc(100dvh - 400px))}
@@ -1595,7 +1607,7 @@ function disegnaQuarto(p, corpo, gr) {
   im.onerror = async () => { if (im.dataset.r) return; im.dataset.r = 1; const b = SALVATE.has(w.id) ? await dbLeggi(w.id) : null; im.src = b ? URL.createObjectURL(b) : urlRete(w); };
   im.src = urlImg(w); box.append(im); corpo.append(box);
   const cap = document.createElement('div'); cap.className = 'g-et'; cap.style.cssText = 'text-align:center;margin-top:8px;width:100%'; corpo.append(cap);
-  const op = document.createElement('div'); op.style.cssText = 'display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:10px;width:100%;max-width:560px'; corpo.append(op);
+  const op = document.createElement('div'); op.className = 'g-opz'; corpo.append(op);
   p.btns = p.opz.map((o, k) => {
     const b = document.createElement('button'); b.className = 'bt opz'; b.textContent = o.t; b.title = 'Tasto ' + (k + 1); op.append(b);
     b.onclick = () => {
@@ -1619,6 +1631,7 @@ function disegnaOvl(p) {
   const carte = p.items.map(w => { const b = document.createElement('button'); b.className = 'g-card'; const imc = imgMini(w); b.append(imc);
     const zm = document.createElement('span'); zm.className = 'g-zoom'; zm.setAttribute('role', 'button'); zm.setAttribute('aria-label', 'Vedi a tutto schermo'); zm.innerHTML = ZOOM_SVG;
     zm.onclick = e => { e.stopPropagation(); e.preventDefault(); lenteGioco(p, carte, corpo, p.items.indexOf(w)); }; b.append(zm); const e = document.createElement('div'); e.className = 'g-et'; e.hidden = true; b.append(e); gr.append(b); return b; });
+  if (p.items.length > 1) { const vb = document.createElement('button'); vb.className = 'g-vista'; vb.innerHTML = ZOOM_SVG + '<span>Cambia visualizzazione: una alla volta, a tutto schermo</span>'; vb.onclick = () => lenteGioco(p, carte, corpo, 0); corpo.insertBefore(vb, gr); }
   gr.style.opacity = '0'; gr.style.transition = 'opacity .2s';      // le immagini compaiono tutte insieme: così quella già in cache non tradisce la risposta
   { const t0 = Date.now(), iv = setInterval(() => { if (carte.every(b => { const i = b.querySelector('img'); return i && i.complete && i.naturalWidth > 0; }) || Date.now() - t0 > 6000) { clearInterval(iv); gr.style.opacity = '1'; } }, 80); }
   const rivela = (j, html) => { const e = carte[j].querySelector('.g-et'); e.innerHTML = html; e.hidden = false; };
@@ -1630,7 +1643,7 @@ function disegnaOvl(p) {
       if (resto.length === 1) {
         punti(1, true);      // prime 3 opere riconosciute
         bers = resto[0]; $('#g-dom').textContent = 'Di chi è l\'ultima opera?';
-        opzDiv = document.createElement('div'); opzDiv.style.cssText = 'display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:12px auto 0;width:100%;max-width:560px';
+        opzDiv = document.createElement('div'); opzDiv.className = 'g-opz';
         corpo.append(opzDiv);
         const o = opzioniMC(bers, 1, new Set(p.items.filter(x => x !== bers).map(x => x.a)));      // niente artisti delle opere già indovinate
         o.forEach(i => { const b = document.createElement('button'); b.className = 'bt opz'; b.textContent = ART[i].n; opzDiv.append(b);
@@ -1646,7 +1659,7 @@ function disegnaOvl(p) {
         $('#g-dom').textContent = 'Quale di queste è di ' + ART[bers.a].n + '?';
       }
     };
-    const fine = ok => finisciG(ok && !p.errato ? 2 : 0, dettagliOp(p.giusta));
+    const fine = ok => finisciG(ok && !p.errato ? 2 : 0, '');      // le didascalie sono già sotto ogni immagine
     carte.forEach((b, k) => b.onclick = () => {
       if (p.chiuso || fatte.has(p.items[k]) || opzDiv) return;
       const w = p.items[k];
