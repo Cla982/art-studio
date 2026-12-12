@@ -76,7 +76,7 @@ a{color:inherit}
 #c-riga2 .di{color:#aaa;font-size:13px}
 .nw{white-space:nowrap}
 #c-artista{font-weight:700;font-size:15px;white-space:nowrap}
-#c-vita{color:#a9a9a9;font-size:12.5px;white-space:nowrap;margin-left:7px}
+#c-vita{color:#a9a9a9;font-size:12.5px;margin-left:7px}
 #c-info{margin:3px 0 0;font-size:12.5px;color:#d0d0d0;line-height:1.4}
 #c-info .sep{color:#666;margin:0 6px}
 #suggerimento{display:inline-block;font-size:12.5px;color:#fffc;background:rgba(0,0,0,.6);padding:6px 12px;border-radius:8px;pointer-events:none!important}
@@ -117,6 +117,17 @@ a{color:inherit}
 
 #lente{position:fixed;inset:0;z-index:60;background:#000;display:flex;align-items:center;justify-content:center;touch-action:pinch-zoom}
 #lente[hidden]{display:none}
+/* premio quando un'opera diventa imparata */
+.premio{position:fixed;left:50%;top:calc(var(--barra, 56px) + 18px);z-index:90;pointer-events:none;transform:translateX(-50%)}
+.pr-badge{display:flex;gap:12px;align-items:center;background:linear-gradient(135deg,#2a2114,#14100b);border:2px solid var(--oro);border-radius:16px;padding:10px 18px 10px 12px;box-shadow:0 8px 30px #000c,0 0 24px #d4a24c55;animation:prEntra 2.6s cubic-bezier(.2,1.4,.4,1) both;max-width:min(92vw,460px)}
+.premio.grande .pr-badge{animation-duration:3.6s;border-width:3px;box-shadow:0 8px 30px #000c,0 0 40px #d4a24caa}
+.pr-ico{font-size:34px;animation:prSalta .6s .25s ease-out 2}
+.pr-badge b{display:block;color:var(--oro2);font-size:15px}.pr-badge i{display:block;font-family:var(--serif);font-size:16px;color:#fff;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:330px}.pr-badge small{color:#bbb;font-size:12px}
+.pr-c{position:absolute;left:50%;top:50%;width:8px;height:12px;border-radius:2px;opacity:0;animation:prCoriandolo 1.4s ease-out both}
+@keyframes prEntra{0%{transform:translateY(-40px) scale(.6);opacity:0}12%{transform:translateY(0) scale(1.06);opacity:1}20%{transform:scale(1)}82%{transform:scale(1);opacity:1}100%{transform:translateY(-30px) scale(.9);opacity:0}}
+@keyframes prSalta{0%,100%{transform:translateY(0) rotate(0)}40%{transform:translateY(-10px) rotate(-12deg)}70%{transform:translateY(0) rotate(8deg)}}
+@keyframes prCoriandolo{0%{opacity:1;transform:translate(-50%,-50%) rotate(0)}100%{opacity:0;transform:translate(calc(-50% + var(--x)),calc(-50% + var(--y) + 80px)) rotate(var(--r))}}
+@media (prefers-reduced-motion:reduce){.pr-c{display:none}.pr-badge,.pr-ico{animation:prFermo 2.6s both}@keyframes prFermo{0%,90%{opacity:1}100%{opacity:0}}}
 #lenteg{position:fixed;inset:0;z-index:61;background:#000;display:flex;flex-direction:column}#lenteg[hidden]{display:none}
 #lenteg img{flex:1;min-height:0;width:100%;object-fit:contain;touch-action:pinch-zoom}
 #lenteg .lg-x{position:absolute;top:10px;right:10px;width:44px;height:44px;border-radius:50%;background:#000a;border:1px solid #fff5;color:#fff;font-size:26px;line-height:1;z-index:2}
@@ -192,7 +203,7 @@ a{color:inherit}
 }
 @media (min-width:800px){.g-dom{font-size:22px;max-width:900px}.g-art button{font-size:15px;padding:10px 16px}.g-et{font-size:13.5px}}
 .g-et{font-size:12px;line-height:1.3;color:var(--tenue);padding:0 3px 3px}
-.g-et b{color:var(--testo);font-weight:600}
+.g-et b{color:var(--testo);font-weight:600}.g-et .g-data{color:var(--testo);opacity:.85}.g-et .g-vita{font-size:.9em;opacity:.85;white-space:nowrap}
 .g-card.ok{border-color:var(--si)}.g-card.no{border-color:var(--no)}.g-card.sel{border-color:var(--oro)}
 .g-zoom{position:absolute;top:8px;right:8px;width:28px;height:28px;border-radius:50%;background:#000c;border:1px solid #ffffff40;color:#fff;display:grid;place-items:center;z-index:2}
 .g-n{position:absolute;top:8px;left:8px;background:var(--oro);color:#1a1410;font-weight:800;border-radius:50%;width:24px;height:24px;display:grid;place-items:center;font-size:13px}
@@ -772,7 +783,7 @@ function cartellino() {
   $('#c-artista').innerHTML = `<button class="lk" data-az="artista" data-v="${a.i}" title="Altre opere di ${esc(a.n)}">${esc(a.n)}</button>` + (a.wk ? wk(a.wk, 'Wikipedia: ' + a.n) : '');
   const luogo = (testo, citta) => citta && testo.startsWith(citta) ? `<button class="lk" data-az="citta" data-v="${esc(citta)}" title="Opere conservate a ${esc(citta)}">${esc(citta)}</button>${esc(testo.slice(citta.length))}` : esc(testo);
   const anni = (t, c) => c && t.startsWith(c) ? t.slice(c.length).replace(/^[,\s]+/, '') : t;
-  $('#c-vita').innerHTML = a.b || a.d ? esc([a.b && anni(a.b, a.bp), a.d && anni(a.d, a.dp)].filter(Boolean).join(' – ')) : '';
+  $('#c-vita').innerHTML = [a.b && '<span class="nw">' + luogo(a.b, a.bp) + '</span>', a.d && '<span class="nw">' + luogo(a.d, a.dp) + '</span>'].filter(Boolean).join(' – ');      // sempre luoghi e date di nascita e morte
   $('#c-data').textContent = w.d || '';
   let dove = `<button class="lk" data-az="sede" data-v="${w.s}" title="Altre opere in questa sede">${esc(s.n)}</button>` + (s.wk ? wk(s.wk, 'Wikipedia: ' + s.n) : '');
   if (s.c && s.c !== s.n) dove += ` <span class="nw">(<button class="lk${/milano/i.test(s.c) ? ' milano' : ''}" data-az="citta" data-v="${esc(s.c)}" title="Opere conservate a ${esc(s.c)}">${esc(s.c)}</button>)</span>`;
@@ -786,7 +797,7 @@ function apriLente(src, w) {
   let l = $('#lente'); if (!l) { l = document.createElement('div'); l.id = 'lente'; l.innerHTML = '<img alt="" referrerpolicy="no-referrer"><div class="l-det"></div><span>tocca per chiudere</span>'; l.onclick = chiudiLente; document.body.appendChild(l); }
   l.querySelector('img').src = s; l.hidden = false;
   const dt = l.querySelector('.l-det');      // i dettagli compaiono solo se l'opera è già stata svelata
-  dt.hidden = !w; dt.innerHTML = w ? `<i>${esc(w.t)}</i><b>${esc(ART[w.a].n)}</b><small>${esc([w.d, w.te, SEDI[w.s].n + (SEDI[w.s].c && SEDI[w.s].c !== SEDI[w.s].n ? ' (' + SEDI[w.s].c + ')' : '')].filter(Boolean).join(' · '))}</small>` : '';
+  dt.hidden = !w; dt.innerHTML = w ? `<i>${esc(w.t)}${w.d ? ' · ' + esc(w.d) : ''}</i><b>${esc(ART[w.a].n)}${vitaArt(ART[w.a]) ? ' <span style="font-weight:400;color:#aaa">' + esc(vitaArt(ART[w.a])) + '</span>' : ''}</b><small>${esc([w.te, SEDI[w.s].n + (SEDI[w.s].c && SEDI[w.s].c !== SEDI[w.s].n ? ' (' + SEDI[w.s].c + ')' : '')].filter(Boolean).join(' · '))}</small>` : '';
 }
 function lenteGioco(p, carte, corpo, k) {      // tutto schermo nei giochi a più immagini: si scorre tra le opere e si risponde da lì
   let l = $('#lenteg');
@@ -800,7 +811,7 @@ function lenteGioco(p, carte, corpo, k) {      // tutto schermo nei giochi a pi�
     l.querySelector('.lg-dom').innerHTML = esc($('#g-dom').textContent) + ' <small>· opera ' + (k + 1) + ' di ' + n + '</small>';
     const et = c.querySelector('.g-et'), stato = c.classList.contains('ok') ? 'ok' : c.classList.contains('no') ? 'no' : '';
     l.querySelector('.lg-det').className = 'lg-det ' + stato;
-    l.querySelector('.lg-det').innerHTML = p.chiuso ? `<i>${esc(w.t)}</i><b>${esc(ART[w.a].n)}</b><small>${esc([w.d, w.te, SEDI[w.s].n + (SEDI[w.s].c && SEDI[w.s].c !== SEDI[w.s].n ? ' (' + SEDI[w.s].c + ')' : '')].filter(Boolean).join(' · '))}</small>` : et && !et.hidden ? et.innerHTML : '';
+    l.querySelector('.lg-det').innerHTML = p.chiuso ? `<i>${esc(w.t)}${w.d ? ' · ' + esc(w.d) : ''}</i><b>${esc(ART[w.a].n)}${vitaArt(ART[w.a]) ? ' <span style="font-weight:400;color:#aaa">' + esc(vitaArt(ART[w.a])) + '</span>' : ''}</b><small>${esc([w.te, SEDI[w.s].n + (SEDI[w.s].c && SEDI[w.s].c !== SEDI[w.s].n ? ' (' + SEDI[w.s].c + ')' : '')].filter(Boolean).join(' · '))}</small>` : et && !et.hidden ? et.innerHTML : '';
     const az = l.querySelector('.lg-az'); az.innerHTML = '';
     const bt = (testo, cls, fn) => { const b = document.createElement('button'); b.className = cls; b.textContent = testo; b.onclick = e => { e.stopPropagation(); fn(); setTimeout(disegna, 30); }; az.append(b); return b; };
     if (p.chiuso) { bt('Chiudi', 'secondario', chiudi); return; }
@@ -1495,9 +1506,18 @@ function registraG(w, v, f, game) {
     s[0]++; if (v >= 1) s[1]++; if (v === 2) s[2]++; s[3] = v === 2 ? s[3] + 1 : 0; s[4] = v; s[5] = ora; P.st[w.id] = s;
     contaModo('g', w.id, v, game);
   }
-  const g = P.gl[w.id] || [lv0, 0, 0, ''];
+  const g = P.gl[w.id] || [lv0, 0, 0, ''], eraImp = (g[4] || 0) >= 3;
   if (!f.rq) { g[0] = v === 2 ? Math.min(7, g[0] + 1) : v === 1 ? g[0] : Math.max(0, g[0] - 1); g[1] = ora; g[2] = v >= 1 ? 1 : 0; }
-  if (!f.rq && game === 'auto') { if (v === 2) g[4] = (g[4] || 0) + 1; else if (v === 0) g[4] = 0; }
+  if (!f.rq && game === 'auto') {
+    if (eraImp) {      // ripasso di un'opera imparata: per intero → di nuovo fra una settimana; solo l'artista → torna prima (5, 3, 2, 1 giorni); non riconosciuta → torna da imparare
+      if (v === 2) { g[6] = 0; g[5] = ora + RIP_IMP[0] * 86400; }
+      else if (v === 1) { g[6] = Math.min((g[6] || 0) + 1, RIP_IMP.length - 1); g[5] = ora + RIP_IMP[g[6]] * 86400; }
+      else { g[4] = 0; g[5] = 0; g[6] = 0; }
+    } else {
+      if (v === 2) g[4] = (g[4] || 0) + 1; else if (v === 0) g[4] = 0;
+      if ((g[4] || 0) >= 3) { g[5] = ora + RIP_IMP[0] * 86400; g[6] = 0; setTimeout(() => premioImparata(w), 150); }      // appena imparata: premio e primo ripasso fra una settimana
+    }
+  }
   g[3] = game; P.gl[w.id] = g; salva();
   if (!f.rq && !Q.vis.has(w.id)) { Q.vis.add(w.id); Q.esiti.push([w, v]); }
   if (v === 2 && f.nuova && !f.rq && (f.passo || 0) < 2) {      // opera nuova: torna due volte nella stessa sessione, ogni volta più difficile
@@ -1517,6 +1537,19 @@ function malus(n) {      // ogni risposta sbagliata toglie un punto dal totale d
   if (!Q || Q.tipo !== 'guidato' || Q.libero || !(n > 0)) return;
   if (!P.pt) P.pt = {}; const g = giorno(); P.pt[g] = (P.pt[g] || 0) - n; salva();
 }
+function premioImparata(w) {      // piccola festa quando un'opera entra fra le imparate
+  const n = OPERE.filter(x => imparata(x)).length, tr = [10, 25, 50, 75, 100, 150, 200, 300, 500, 750, 1000, 1500, 2000, 3000].includes(n);
+  const d = document.createElement('div'); d.className = 'premio' + (tr ? ' grande' : '');
+  d.innerHTML = `<div class="pr-badge"><span class="pr-ico">🏆</span><div><b>${tr ? 'Traguardo: ' + num(n) + ' opere imparate!' : 'Opera imparata!'}</b><i>${esc(w.t)}</i><small>${esc(ART[w.a].n)} · ${tr ? 'continua così' : 'la ' + num(n) + 'ª imparata'}</small></div></div>`;
+  const col = ['#d4a24c', '#f3d27a', '#8fc487', '#e08a7e', '#9ec5ff', '#ffffff'];
+  for (let i = 0; i < (tr ? 70 : 34); i++) { const c = document.createElement('span'); c.className = 'pr-c'; const a = Math.random() * Math.PI * 2, r = 90 + Math.random() * (tr ? 260 : 170);
+    c.style.cssText = `--x:${Math.cos(a) * r}px;--y:${Math.sin(a) * r - 40}px;--r:${Math.random() * 720 - 360}deg;background:${col[i % col.length]};animation-delay:${Math.random() * 120}ms`; d.append(c); }
+  document.body.append(d);
+  try { if (navigator.vibrate) navigator.vibrate(tr ? [40, 60, 40, 60, 80] : [30, 50, 60]); } catch (e) {}
+  setTimeout(() => d.remove(), tr ? 3600 : 2600);
+}
+const RIP_IMP = [7, 5, 3, 2, 1];      // giorni fra un ripasso e l'altro delle opere imparate
+const scadImp = w => { const g = P.gl[w.id] || []; return g[5] || ((g[1] || 0) + RIP_IMP[0] * 86400); };      // quando tocca il prossimo ripasso di un'opera imparata
 function punti(n, carica) {      // punti del giorno; con «carica» riempiono anche la barra: a 5 arriva un'immagine senza aiuti
   if (!Q || Q.tipo !== 'guidato' || Q.libero || !(n > 0)) return;
   if (!P.pt) P.pt = {}; const g = giorno(); P.pt[g] = (P.pt[g] || 0) + n; salva();
@@ -1524,7 +1557,11 @@ function punti(n, carica) {      // punti del giorno; con «carica» riempiono a
   Q.serie = (Q.serie || 0) + n;
   if (Q.serie >= 5) {
     const ora = Date.now() / 1000, cur = corrente(), rec = new Set(S.lista.slice(Math.max(0, S.i - 12), S.i + 1).map(x => x.id));
-    const c = (Q.pf[S.i + 1] && Q.pf[S.i + 1].sup) ? [] : dedupG(attive(null)).filter(x => vistaG(x) && !imparata(x) && x.id !== cur.id && !rec.has(x.id)).map(x => [ritardoG(x, ora), x]).sort((a, b) => b[0] - a[0]);
+    const gia = Q.pf[S.i + 1] && Q.pf[S.i + 1].sup, pool = gia ? [] : dedupG(attive(null)).filter(x => vistaG(x) && x.id !== cur.id && !rec.has(x.id));
+    const imp = pool.filter(x => imparata(x) && scadImp(x) <= ora).sort((a, b) => scadImp(a) - scadImp(b));      // imparate con il ripasso scaduto
+    Q.altImp = !Q.altImp;      // una volta un ripasso di un'imparata (se ce n'è uno scaduto), una volta un'opera ancora da imparare
+    let c = pool.filter(x => !imparata(x)).map(x => [ritardoG(x, ora), x]).sort((a, b) => b[0] - a[0]);
+    if (imp.length && (Q.altImp || !c.length)) c = imp.slice(0, 6).map(x => [0, x]);
     if (c.length) {
       const w = c[Math.floor(Math.random() * Math.min(6, c.length))][1], pos = S.i + 1;
       S.lista.splice(pos, 0, w); Q.pf.splice(pos, 0, { f: 'test', sup: true, p: { kind: 'auto', game: 'auto', dom: '' } });
@@ -1594,9 +1631,10 @@ function imgMini(w) {
 }
 function dettagliOp(w) {
   const s = SEDI[w.s], mi = /milano/i.test((s.c || '') + ' ' + s.n), citta = s.c && s.c !== s.n ? ' (' + (/milano/i.test(s.c) ? '<span class="milano">Milano</span>' : esc(s.c)) + ')' : (mi ? ' <span class="milano">Milano</span>' : '');
-  return `<div class="g-det"><i>${esc(w.t)}</i><b>${esc(ART[w.a].n)}</b><br>${[w.d, w.te].filter(Boolean).map(esc).join(' · ')}${w.d || w.te ? '<br>' : ''}${esc(s.n)}${citta}</div>`;
+  return `<div class="g-det"><i>${esc(w.t)}</i><b>${esc(ART[w.a].n)}</b>${vitaArt(ART[w.a]) ? ' <small style="color:#aaa">' + esc(vitaArt(ART[w.a])) + '</small>' : ''}<br>${[w.d, w.te].filter(Boolean).map(esc).join(' · ')}${w.d || w.te ? '<br>' : ''}${esc(s.n)}${citta}</div>`;
 }
-const etichettaOp = w => `<b>${esc(w.t)}</b><br>${esc(ART[w.a].n)}${w.d ? ' · ' + esc(w.d) : ''}`;
+const vitaArt = a => [a.b, a.d].filter(Boolean).join(' – ');      // luogo e data di nascita – luogo e data di morte
+const etichettaOp = w => `<b>${esc(w.t)}</b>${w.d ? ' <span class="g-data">· ' + esc(w.d) + '</span>' : ''}<br>${esc(ART[w.a].n)}${vitaArt(ART[w.a]) ? ' <span class="g-vita">' + esc(vitaArt(ART[w.a])) + '</span>' : ''}`;
 function disegnaQuarto(p, corpo, gr) {
   gr.remove();
   const w = p.items[0], qx = p.q % 2, qy = p.q >> 1; let rivelata = false;
@@ -2447,6 +2485,7 @@ function disegnaAccount() {
     catch (e) { msg.textContent = e.message; }
   };
 }
+window.addEventListener('online', () => programmaSync(true));      // tornata la rete: invio subito quello che si è fatto offline
 document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden' && ACC && tSync) { clearTimeout(tSync); tSync = 0; sincronizza(); } });
 /* archivio delle opere famose sull'hosting: chi è registrato può salvarle sul dispositivo per vederle senza rete */
 const IMG_BASE = 'https://lascimmiapazza.it/art-studio/img.php?f=';      // img.php legge da art-studio/img/ e aggiunge il permesso CORS
