@@ -154,8 +154,8 @@ a{color:inherit}
 .sg-graf i{display:block;width:100%;background:var(--oro);border-radius:3px 3px 0 0;min-height:3px;opacity:.85}.sg-graf span{font-size:10px;color:var(--tenue)}
 #b-lente{position:absolute;top:10px;right:10px;z-index:6;width:38px;height:38px;border-radius:50%;border:1px solid #ffffff30;background:#000a;color:#fff;display:grid;place-items:center;padding:0}
 #b-lente svg{pointer-events:none}
-#liv-op{position:absolute;top:56px;right:10px;z-index:30;display:flex;align-items:center;gap:6px;background:#000b;border:1px solid #ffffff30;border-radius:18px;padding:6px 10px 6px 11px;color:#ddd;font-size:12px;font-weight:600;pointer-events:none}
-#liv-op.solo{top:12px}
+#liv-op{position:absolute;top:10px;right:56px;height:38px;box-sizing:border-box;z-index:30;display:flex;align-items:center;gap:6px;background:#000b;border:1px solid #ffffff30;border-radius:18px;padding:6px 10px 6px 11px;color:#ddd;font-size:12px;font-weight:600;pointer-events:none}
+#liv-op.solo{right:10px}@media (max-width:480px){#liv-op .lv-t,#liv-op .lv-x{display:none}#liv-op{padding:6px 9px}}
 #liv-op .tk{display:flex;gap:2px;align-items:flex-end}#liv-op .tk i{width:5px;border-radius:2px;background:#ffffff26}
 #liv-op .tk i.on{background:var(--c)}#liv-op.imp{border-color:var(--oro);color:var(--oro2)}
 #liv-op.su{animation:livSu .7s ease-out}#liv-op.giu{animation:livGiu .7s ease-out}
@@ -600,6 +600,7 @@ function applica(d, conStat) {
   if (d.seg && typeof d.seg === 'object') P.seg = d.seg;
   if (conStat && d.us && typeof d.us === 'object') P.us = d.us;
   if (conStat && d.pt && typeof d.pt === 'object') P.pt = d.pt;
+  if (conStat && d.ok && typeof d.ok === 'object') P.ok = d.ok;
   if (conStat && d.sx && typeof d.sx === 'object') P.sx = { q: d.sx.q || {}, g: d.sx.g || {}, gg: d.sx.gg || {} };
   if (typeof d.mt === 'number') P.mt = d.mt;
   if (typeof d.mf === 'number') P.mf = d.mf;
@@ -709,7 +710,7 @@ let ultimaVista = null;
 const giorno = (t = Date.now()) => { const d = new Date(t); return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'); };
 function contaVista(w) { if (!w || w === ultimaVista || vista !== 'studio' || $('#palco').hidden) return;      // conta solo le immagini davvero sullo schermo (prima contava anche l'apertura dei menu)
   ultimaVista = w; if (!P.us) P.us = {}; const g = giorno(); P.us[g] = (P.us[g] || 0) + 1; salva(); }
-const VERSIONE = 'app-v100';      // tenere uguale a sw.js
+const VERSIONE = 'app-v102';      // tenere uguale a sw.js
 function mostra() {
   setTimeout(() => livelloUI(), 0);
   azzeraZoom(); chiudiLente();
@@ -1339,10 +1340,10 @@ function livelloUI(cambio) {      // indicatore del livello dell'opera nel guida
   el.hidden = !on; if (!on) return;
   const f = Q.pf && Q.pf[S.i], nuova = f && f.f === 'impara';
   const lv = livelloG(w), imp = imparata(w), g4 = (P.gl[w.id] || [])[4] || 0;
-  el.classList.toggle('solo', !$('#gioco').hidden);      // nei giochi a più immagini sta in alto, sulla riga di «Interrompi»
+  el.classList.toggle('solo', !$('#gioco').hidden || $('#b-lente').hidden);      // accanto al tasto ⛶; se il tasto non c'è, al suo posto      // nei giochi a più immagini sta in alto, sulla riga di «Interrompi»
   el.classList.toggle('imp', imp);
   el.style.setProperty('--c', imp ? 'var(--oro)' : COL_LIV[lv]);
-  el.innerHTML = nuova ? '<span>Nuova</span>' : `<span class="tk">${[1, 2, 3, 4, 5, 6, 7].map(i => `<i class="${i <= lv ? 'on' : ''}" style="height:${5 + i * 1.6}px"></i>`).join('')}</span><span>${imp ? '🏆 Imparata' : 'Liv. ' + lv}${!imp && g4 ? ' · ' + g4 + '/3' : ''}</span>`;
+  el.innerHTML = nuova ? '<span>Nuova</span>' : `<span class="tk">${[1, 2, 3, 4, 5, 6, 7].map(i => `<i class="${i <= lv ? 'on' : ''}" style="height:${5 + i * 1.6}px"></i>`).join('')}</span><span>${imp ? '🏆<span class="lv-t"> Imparata</span>' : '<span class="lv-t">Liv. </span>' + lv}${!imp && g4 ? '<span class="lv-x"> · ' + g4 + '/3</span>' : ''}</span>`;
   el.title = imp ? 'Opera imparata' : 'Livello ' + lv + ' di 7' + (g4 ? '; riconosciuta per intero senza aiuti ' + g4 + ' volte su 3' : '');
   if (cambio && livPrima != null && livPrima !== lv) { el.classList.remove('su', 'giu'); void el.offsetWidth; el.classList.add(lv > livPrima ? 'su' : 'giu'); }
   livPrima = lv;
@@ -1533,7 +1534,7 @@ function registraG(w, v, f, game) {
   if (!f.rq) {
     const s = P.st[w.id] || [0, 0, 0, 0, 0, 0];
     s[0]++; if (v >= 1) s[1]++; if (v === 2) s[2]++; s[3] = v === 2 ? s[3] + 1 : 0; s[4] = v; s[5] = ora; P.st[w.id] = s;
-    contaModo('g', w.id, v, game);
+    contaModo('g', w.id, v, game); contaOk(v);
   }
   const g = P.gl[w.id] || [lv0, 0, 0, ''], eraImp = (g[4] || 0) >= 3;
   if (!f.rq) { g[0] = v === 2 ? Math.min(7, g[0] + 1) : v === 1 ? g[0] : Math.max(0, g[0] - 1); g[1] = ora; g[2] = v >= 1 ? 1 : 0; }
@@ -1562,10 +1563,12 @@ function registraG(w, v, f, game) {
 const barraG = () => { const b = $('#progresso i'); if (b && Q && Q.tipo === 'guidato' && !Q.libero) b.style.width = Math.min(100, 20 * (Q.serie || 0)) + '%'; };
 const PT_G = {};      // ogni domanda vale 1 punto; la catena «quale di queste è di…» (4 opere) ne vale 2: 1 per le prime 3 opere riconosciute e 1 per l'artista dell'ultima
 function serieG(v) { if (v === 0 && Q && Q.tipo === 'guidato' && !Q.libero) { Q.serie = 0; barraG(); } }      // un errore azzera la barra
-function malus(n) {      // ogni risposta sbagliata toglie un punto dal totale del giorno (non tocca la barra, che si azzera comunque)
-  if (!Q || Q.tipo !== 'guidato' || Q.libero || !(n > 0)) return;
-  if (!P.pt) P.pt = {}; const g = giorno(); P.pt[g] = (P.pt[g] || 0) - n; salva();
-}
+function malus() {}
+function contaOk(v) { if (!P.ok) P.ok = {}; const g = giorno(), r = P.ok[g] || [0, 0]; r[0]++; if (v === 2) r[1]++; P.ok[g] = r; }      // risposte e risposte giuste del giorno, per la percentuale
+function livAdj(x, d) {      // catena a 4 immagini: alza o abbassa di 1 il livello di un'opera diversa da quella principale
+  const ora = Math.floor(Date.now() / 1000), g = P.gl[x.id] || [livelloG(x), 0, 0, ''];
+  g[0] = Math.max(0, Math.min(7, g[0] + d)); g[1] = ora; g[2] = d > 0 ? 1 : 0; g[3] = 'img'; P.gl[x.id] = g; contaOk(d > 0 ? 2 : 0); salva();
+}      // i punti giornalieri sono stati tolti
 function premioImparata(w) {      // piccola festa quando un'opera entra fra le imparate
   const n = OPERE.filter(x => imparata(x)).length, tr = [10, 25, 50, 75, 100, 150, 200, 300, 500, 750, 1000, 1500, 2000, 3000].includes(n);
   const d = document.createElement('div'); d.className = 'premio' + (tr ? ' grande' : '');
@@ -1582,7 +1585,6 @@ const RIP_IMP = [7, 5, 3, 2, 1];      // giorni fra un ripasso e l'altro delle o
 const scadImp = w => { const g = P.gl[w.id] || []; return g[5] || ((g[1] || 0) + RIP_IMP[0] * 86400); };      // quando tocca il prossimo ripasso di un'opera imparata
 function punti(n, carica) {      // punti del giorno; con «carica» riempiono anche la barra: a 5 arriva un'immagine senza aiuti
   if (!Q || Q.tipo !== 'guidato' || Q.libero || !(n > 0)) return;
-  if (!P.pt) P.pt = {}; const g = giorno(); P.pt[g] = (P.pt[g] || 0) + n; salva();
   if (!carica || Q.blocco === S.i) return;      // dopo lo scatto la barra riparte dalla domanda successiva
   Q.serie = (Q.serie || 0) + n;
   if (Q.serie >= 5) {
@@ -1646,7 +1648,7 @@ function rispostaG(k) {
 }
 function votoG(v) {
   const p = piG(); if (!p || p.kind !== 'auto' || !S.scoperta || p.chiuso) return;
-  p.chiuso = true; registraG(corrente(), v, Q.pf[S.i], 'auto'); if (v >= 1) punti(v === 2 ? 3 : 2, false); else malus(1); prossimoG();
+  p.chiuso = true; registraG(corrente(), v, Q.pf[S.i], 'auto'); prossimoG();
 }
 function preparaG(p) {
   $('#c-dom').textContent = p.kind === 'ovl' || p.kind === 'auto' ? '' : p.dom;
@@ -1716,7 +1718,7 @@ function disegnaOvl(p) {
       const resto = p.items.filter(w => !fatte.has(w));
       carte.forEach((c, j) => c.classList.toggle('sel', resto.length === 1 && p.items[j] === resto[0]));
       if (resto.length === 1) {
-        punti(1, true);      // prime 3 opere riconosciute
+        punti(1, true);      // prime 3 opere riconosciute: un passo nella barra
         bers = resto[0]; $('#g-dom').textContent = 'Di chi è l\'ultima opera?';
         opzDiv = document.createElement('div'); opzDiv.className = 'g-opz';
         corpo.append(opzDiv);
@@ -1724,17 +1726,16 @@ function disegnaOvl(p) {
         o.forEach(i => { const b = document.createElement('button'); b.className = 'bt opz'; b.textContent = ART[i].n; opzDiv.append(b);
           b.onclick = () => {
             if (p.chiuso) return;
-            const ok = i === bers.a; if (ok) punti(1, true); else malus(1);      // artista dell'ultima
+            const ok = i === bers.a; if (ok) { punti(1, true); livAdj(bers, 1); } else { livAdj(bers, -1); Q.serie = 0; barraG(); }      // l'ultima opera sale se indovini l'artista, scende se sbagli
             [...opzDiv.children].forEach((c, k) => { c.disabled = true; if (o[k] === bers.a) c.classList.add('opz-ok'); }); if (!ok) b.classList.add('opz-no');
             carte.forEach((c, j) => { if (p.items[j] === bers) { c.classList.add(ok ? 'ok' : 'no'); rivela(j, etichettaOp(bers)); } });
-            fine(ok);
+            finisciG(2, '');      // la prima era giusta: sale
           }; });
       } else {
         bers = fatte.size === 0 ? p.giusta : resto[Math.floor(Math.random() * resto.length)];
         $('#g-dom').textContent = 'Quale di queste è di ' + ART[bers.a].n + '?';
       }
     };
-    const fine = ok => finisciG(ok && !p.errato ? 2 : 0, '');      // le didascalie sono già sotto ogni immagine
     carte.forEach((b, k) => b.onclick = () => {
       if (p.chiuso || fatte.has(p.items[k]) || opzDiv) return;
       const w = p.items[k];
@@ -1742,9 +1743,10 @@ function disegnaOvl(p) {
         fatte.add(w); b.classList.add('ok'); rivela(k, etichettaOp(w));
         chiedi();
       } else {
-        b.classList.add('no'); p.errato = true; malus(1);
+        b.classList.add('no'); p.errato = true;
         carte.forEach((c, j) => { if (p.items[j] === bers) c.classList.add('ok'); if (!fatte.has(p.items[j])) rivela(j, etichettaOp(p.items[j])); });
-        fine(false);
+        if (bers === p.giusta) finisciG(0, '');      // sbagliata la prima: scende la prima
+        else { livAdj(bers, -1); Q.serie = 0; finisciG(2, ''); barraG(); }      // sbagliata una delle altre: scende quella, la prima (indovinata) sale
       }
     });
   } else if (p.game === 'intruso') {
@@ -1935,8 +1937,9 @@ function statGuidato() {
   const primo = [...giorni].sort()[0], arcoGiorni = primo ? Math.round((new Date(giorno() + 'T12:00:00') - new Date(primo + 'T12:00:00')) / 864e5) + 1 : 0;      // giorni dal primo di studio a oggi
   let risp = 0, giuste = 0; for (const s of Object.values(P.st || {})) { risp += s[0]; giuste += s[1]; }
   const ultimi = []; for (let i = 13; i >= 0; i--) { const d = new Date(); d.setDate(d.getDate() - i); ultimi.push([giorno(d.getTime()), d]); }
-  const ptd = P.pt || {}, contaP = g => ptd[g] || 0, mxP = Math.max(1, ...ultimi.map(([g]) => contaP(g)));
-  const recP = Object.entries(ptd).sort((a, b) => b[1] - a[1])[0], recI = Object.entries(us).sort((a, b) => b[1] - a[1])[0];
+  const okd = P.ok || {}, pcOk = r => r && r[0] ? Math.round(100 * r[1] / r[0]) + '%' : '—';
+  let totR = 0, totG = 0; for (const s of Object.values(P.st || {})) { totR += s[0] || 0; totG += s[2] || 0; }
+  const recI = Object.entries(us).sort((a, b) => b[1] - a[1])[0];
   const dataBr = g => g ? new Date(g + 'T12:00:00').toLocaleDateString('it-IT', { day: 'numeric', month: 'short' }) : '';
   const mx = Math.max(1, ...ultimi.map(([g]) => conta(g))), sett = ultimi.slice(7).reduce((a, [g]) => a + conta(g), 0);
   const trag = [10, 25, 50, 100, 200, 300, 500, 750, 1000, 1500, 2000, 3000, 5000].find(x => x > st.imp) || tot;
@@ -1965,25 +1968,15 @@ function statGuidato() {
     <div class="numeri tre">
       <div class="numero"><b>${num(mostrate)}</b><span>immagini mostrate</span></div>
       <div class="numero"><b>${num(conta(oggi))}</b><span>oggi</span></div>
-      <div class="numero"><b>${num(arcoGiorni ? Math.round(mostrate / arcoGiorni) : 0)}</b><span>immagini al giorno (media, pause incluse)<small class="sp">🔥 ${num(serie)} giorni di fila</small></span></div>
+      <div class="numero"><b>${num(arcoGiorni ? Math.round(mostrate / arcoGiorni) : 0)}</b><span>immagini al giorno (media, pause incluse)<small class="sp">🔥 ${num(serie)} ${serie === 1 ? 'giorno' : 'giorni'} di fila</small></span></div>
     </div>
     <div class="numeri tre">
-      <div class="numero"><b>${num(contaP(oggi))}</b><span>punti oggi <button class="sg-i" id="sg-i" aria-label="Come funzionano i punti">i</button></span></div>
-      <div class="numero"><b>${num(recP ? recP[1] : 0)}</b><span>record punti${recP ? '<small class="sp">' + esc(dataBr(recP[0])) + '</small>' : ''}</span></div>
+      <div class="numero"><b>${pcOk(okd[oggi])}</b><span>risposte giuste oggi${okd[oggi] ? '<small class="sp">' + num(okd[oggi][1]) + ' su ' + num(okd[oggi][0]) + '</small>' : ''}</span></div>
+      <div class="numero"><b>${totR ? Math.round(100 * totG / totR) + '%' : '—'}</b><span>risposte giuste in totale<small class="sp">${num(totG)} su ${num(totR)}</small></span></div>
       <div class="numero"><b>${num(recI ? recI[1] : 0)}</b><span>record immagini${recI ? '<small class="sp">' + esc(dataBr(recI[0])) + '</small>' : ''}</span></div>
     </div>
-    <div id="sg-info" class="nota sg-info" hidden><b style="color:var(--testo)">Come si guadagnano i punti</b><br>
-      • Ogni domanda indovinata: <b>1 punto</b><br>
-      • «Quale di queste è di…» (4 opere): <b>2 punti</b>, uno per le prime 3 opere e uno per l'artista dell'ultima<br>
-      • Se attive, data o data e ubicazione: <b>1 punto in più</b> in tutto, solo se rispondi giusto a tutte<br>
-      • Riconoscimento senza aiuti: <b>2</b> se conosci solo l'artista, <b>3</b> se conosci artista e opera<br>
-      • Ogni risposta sbagliata toglie <b>1 punto</b> (con «Riprova», uno per ogni tentativo sbagliato; nel riconoscimento senza aiuti, il tasto «No»). Le domande in più e «Stesso titolo» non tolgono punti<br>
-      • Con «Riprova» il punto vale solo se indovini al primo tentativo.<br>
-      Gli stessi punti (tranne il riconoscimento) riempiono la barra in alto: a <b>5</b> arriva un'immagine senza aiuti; un errore azzera la barra.</div>
-    <div class="sg-tab"><button class="on" data-m="img">Immagini</button><button data-m="pt">Punti</button></div>
-    <div class="sg-graf" id="sg-g-img">${ultimi.map(([g, d]) => `<div data-g="${g}" data-d="${esc(d.toLocaleDateString('it-IT', { weekday: 'long', day: 'numeric', month: 'long' }))}" data-i="${conta(g)}" data-p="${contaP(g)}"><em>${conta(g) || ''}</em><i style="height:${Math.max(3, 100 * conta(g) / mx)}%"></i><span>${d.getDate()}</span></div>`).join('')}</div>
-    <div class="sg-graf" id="sg-g-pt" hidden>${ultimi.map(([g, d]) => `<div data-g="${g}" data-d="${esc(d.toLocaleDateString('it-IT', { weekday: 'long', day: 'numeric', month: 'long' }))}" data-i="${conta(g)}" data-p="${contaP(g)}"><em>${contaP(g) || ''}</em><i style="height:${Math.max(3, 100 * contaP(g) / mxP)}%"></i><span>${d.getDate()}</span></div>`).join('')}</div>
-    <p class="nota" id="sg-giorno" style="margin-top:2px">Tocca una barra per vedere immagini e punti di quel giorno (ultimi 14 giorni; i punti si contano dal momento in cui sono stati introdotti).</p>
+    <div class="sg-graf" id="sg-g-img">${ultimi.map(([g, d]) => `<div data-g="${g}" data-d="${esc(d.toLocaleDateString('it-IT', { weekday: 'long', day: 'numeric', month: 'long' }))}" data-i="${conta(g)}" data-p="${pcOk(okd[g])}"><em>${conta(g) || ''}</em><i style="height:${Math.max(3, 100 * conta(g) / mx)}%"></i><span>${d.getDate()}</span></div>`).join('')}</div>
+    <p class="nota" id="sg-giorno" style="margin-top:2px">Tocca una barra per vedere immagini mostrate e risposte giuste di quel giorno (ultimi 14 giorni).</p>
     <h2>Avanzamento per periodo</h2>${righe}`;
 }
 function pagGuidato() {
@@ -2018,7 +2011,7 @@ function pagGuidato() {
       <p>• Risposta giusta: <b>+1</b> · «in parte» (solo l'artista): resta uguale · sbagliata: <b>−1</b>.<br>
       • Le opere nuove partono da 0 (o più in alto se il test iniziale ha visto che le conoscevi).<br>
       • Più il livello è alto, più tempo passa prima che l'opera torni: pochi minuti ai livelli bassi, poi ore, 1 giorno, 3 giorni, una settimana.</p>
-      <p><b>Senza aiuti</b>: ogni 5 punti di fila arriva un'immagine senza suggerimenti, con i tre tasti. Se la riconosci <b>per intero</b> (artista e opera) sale il contatore «N/3» accanto al livello; un «no» lo azzera.</p>
+      <p><b>Senza aiuti</b>: la barra in alto avanza di un passo a ogni risposta giusta (nella catena a 4 immagini: un passo quando trovi le prime tre, uno se indovini l'artista dell'ultima) e si azzera con un errore; a 5 passi arriva un'immagine senza suggerimenti, con i tre tasti. Se la riconosci <b>per intero</b> (artista e opera) sale il contatore «N/3» accanto al livello; un «no» lo azzera.</p>
       <p><b>Imparata</b> 🏆: riconosciuta per intero senza aiuti 3 volte di fila. Torna a ripasso dopo una settimana: per intero → di nuovo fra una settimana; solo l'artista → prima (5, 3, 2, 1 giorni); non riconosciuta → torna da imparare.</p>
       <p><b>Categorie delle statistiche</b>: in apprendimento = viste, livello 0-3; quasi conosciute = livello 4 o più, o già riconosciute per intero almeno una volta; imparate = come sopra.</p>
     </div></details>
@@ -2027,9 +2020,7 @@ function pagGuidato() {
     <p style="margin-top:60px;padding-top:18px;border-top:1px solid var(--riga)"><button class="secondario rosso" id="g-azzera">Azzera progressi e livelli</button></p>`;
   el.querySelector('#g-riep').onclick = pagRiepilogo;
   { let pct = false; const pg = el.querySelector('#sg-prog'); if (pg) pg.onclick = () => { pct = !pct; pg.querySelectorAll('b[data-n]').forEach(b => b.textContent = pct ? b.dataset.p : b.dataset.n); }; }
-  el.querySelectorAll('.sg-graf > div').forEach(d => d.onclick = () => { el.querySelector('#sg-giorno').innerHTML = '<b style="color:var(--testo)">' + esc(d.dataset.d) + '</b>: ' + num(+d.dataset.i) + ' immagini mostrate · ' + num(+d.dataset.p) + ' punti'; el.querySelectorAll('.sg-graf > div').forEach(x => x.classList.toggle('sel', x.dataset.g === d.dataset.g)); });
-  el.querySelectorAll('.sg-tab button').forEach(b => b.onclick = () => { el.querySelectorAll('.sg-tab button').forEach(x => x.classList.toggle('on', x === b)); el.querySelector('#sg-g-img').hidden = b.dataset.m !== 'img'; el.querySelector('#sg-g-pt').hidden = b.dataset.m !== 'pt'; });
-  const ib = el.querySelector('#sg-i'); if (ib) ib.onclick = () => { const x = el.querySelector('#sg-info'); x.hidden = !x.hidden; };
+  el.querySelectorAll('.sg-graf > div').forEach(d => d.onclick = () => { el.querySelector('#sg-giorno').innerHTML = '<b style="color:var(--testo)">' + esc(d.dataset.d) + '</b>: ' + num(+d.dataset.i) + ' immagini mostrate · risposte giuste: ' + d.dataset.p; el.querySelectorAll('.sg-graf > div').forEach(x => x.classList.toggle('sel', x.dataset.g === d.dataset.g)); });
   const ib2 = el.querySelector('#sg-i2'); if (ib2) ib2.onclick = () => { const x = el.querySelector('#sg-info2'); x.hidden = !x.hidden; };
   el.querySelector('#g-azzera').onclick = () => {
     const nv = OPERE.filter(vistaG).length, ni = OPERE.filter(imparata).length;
@@ -2448,6 +2439,7 @@ function unisciP(a, b) {
   m.us = massimo(a.us, b.us); m.usFix = 1;
   m.pt = {}; for (const k of new Set([...Object.keys(a.pt || {}), ...Object.keys(b.pt || {})])) { const x = (a.pt || {})[k], y = (b.pt || {})[k]; m.pt[k] = x == null ? y : y == null ? x : Math.max(x, y); }
   m.seg = Object.assign({}, a.seg || {}, b.seg || {});
+  m.ok = {}; for (const k of new Set([...Object.keys(a.ok || {}), ...Object.keys(b.ok || {})])) { const x = (a.ok || {})[k] || [0, 0], y = (b.ok || {})[k] || [0, 0]; m.ok[k] = x[0] >= y[0] ? x : y; }
   const ga = a.gd || {}, gb = b.gd || {}; m.gd = { fatto: !!(ga.fatto || gb.fatto), k0: Math.max(+ga.k0 || 30, +gb.k0 || 30), t: Math.max(+ga.t || 0, +gb.t || 0) };
   if (a.sx || b.sx) { const sa = a.sx || {}, sb = b.sx || {}; m.sx = { q: Object.assign({}, sa.q, sb.q, recente.sx && recente.sx.q), g: Object.assign({}, sa.g, sb.g, recente.sx && recente.sx.g), gg: Object.assign({}, sa.gg, sb.gg, recente.sx && recente.sx.gg) }; }
   m.mt = Math.max(+a.mt || 0, +b.mt || 0); m.mf = Math.max(+a.mf || 0, +b.mf || 0);
@@ -2580,7 +2572,7 @@ async function scaricaArchivio(lista, peso) {
   const fermato = scaricoArch.stop; scaricoArch = null; disegnaArchivio();
   brindisi(spazio ? 'Spazio esaurito sul dispositivo: ' + num(fatte) + ' immagini salvate' : err > 30 && !fatte ? 'Non riesco a scaricare dall\'archivio' : fermato ? 'Fermato a ' + num(fatte) + ' immagini: puoi riprendere' : 'Fatto: ' + num(fatte) + ' immagini salvate' + (err ? ', ' + num(err) + ' non riuscite' : ''));
 }
-function pacchetto(conStat) { const d = { app: 'art-studio', v: 1, liv: P.liv, det: P.det, forme: P.forme, ho: [...HO], ha: [...HA], hs: [...HS], gr: [...GR], rip: !!P.rip, opz: P.opz }; d.ospiti = !!P.ospiti; if (conStat) { d.st = P.st; d.gd = P.gd; d.gl = P.gl; d.seg = P.seg; d.sx = P.sx; d.us = P.us; d.pt = P.pt; d.salvato = new Date().toISOString(); } return d; }
+function pacchetto(conStat) { const d = { app: 'art-studio', v: 1, liv: P.liv, det: P.det, forme: P.forme, ho: [...HO], ha: [...HA], hs: [...HS], gr: [...GR], rip: !!P.rip, opz: P.opz }; d.ospiti = !!P.ospiti; if (conStat) { d.st = P.st; d.gd = P.gd; d.gl = P.gl; d.seg = P.seg; d.sx = P.sx; d.us = P.us; d.pt = P.pt; d.ok = P.ok; d.salvato = new Date().toISOString(); } return d; }
 function esporta() {
   const b = new Blob([JSON.stringify(pacchetto(true))], { type: 'application/json' }), a = document.createElement('a');
   a.href = URL.createObjectURL(b); a.download = 'art-studio-preferenze-' + new Date().toISOString().slice(0, 10) + '.json';
