@@ -278,7 +278,7 @@ label.spunta input{width:18px;height:18px;margin-top:1px;accent-color:var(--oro)
 .numero span{color:var(--tenue);font-size:13px}
 .numero small.sp{display:block;font-size:11.5px;opacity:.8;margin-top:3px;line-height:1.3}
 .spunta{display:flex;gap:10px;align-items:flex-start;margin:7px 0;font-size:13.5px;line-height:1.35;color:var(--testo)}.spunta input{width:20px;height:20px;flex:none;accent-color:var(--oro);margin-top:1px}
-.numeri.tre{grid-template-columns:repeat(3,1fr);gap:7px}.numeri.tre .numero{padding:10px 8px}.numeri.tre .numero b{font-size:24px}.numeri.tre .numero b small{font-size:13px;color:var(--tenue)}.numeri.tre .numero span{font-size:11.5px}
+.numeri.tre{grid-template-columns:repeat(3,1fr);gap:7px}.numeri.quattro{grid-template-columns:repeat(4,1fr);gap:6px;margin-bottom:7px}.numeri.quattro .numero{padding:10px 7px}.numeri.quattro .numero b{font-size:21px}.numeri.quattro .numero span{font-size:12px}.numeri.tre .numero{padding:10px 8px}.numeri.tre .numero b{font-size:24px}.numeri.tre .numero b small{font-size:13px;color:var(--tenue)}.numeri.tre .numero span{font-size:11.5px}
 table{width:100%;border-collapse:collapse;font-size:14px}
 th{font-weight:600;color:var(--tenue);text-align:left;font-size:12px;text-transform:uppercase;letter-spacing:.06em;padding:8px 6px;border-bottom:1px solid var(--riga);position:sticky;top:-22px;background:var(--fondo)}
 td{padding:8px 6px;border-bottom:1px solid #ffffff0d;vertical-align:middle}
@@ -710,7 +710,7 @@ let ultimaVista = null;
 const giorno = (t = Date.now()) => { const d = new Date(t); return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'); };
 function contaVista(w) { if (!w || w === ultimaVista || vista !== 'studio' || $('#palco').hidden) return;      // conta solo le immagini davvero sullo schermo (prima contava anche l'apertura dei menu)
   ultimaVista = w; if (!P.us) P.us = {}; const g = giorno(); P.us[g] = (P.us[g] || 0) + 1; salva(); }
-const VERSIONE = 'app-v102';      // tenere uguale a sw.js
+const VERSIONE = 'app-v103';      // tenere uguale a sw.js
 function mostra() {
   setTimeout(() => livelloUI(), 0);
   azzeraZoom(); chiudiLente();
@@ -1927,6 +1927,7 @@ function statGuidato() {
     const pi = gruppoP().get((ART[w.a].g || [])[0]), pk = pi === undefined ? -1 : pi;
     const r = per.get(pk) || { nuova: 0, corso: 0, quasi: 0, imp: 0, tot: 0 }; r[k]++; r.tot++; per.set(pk, r);
   }
+  const impTot = dedupG(OPERE.filter(w => imparata(w))).length;
   const tot = pool.length || 1, viste = tot - st.nuova, pc = x => (100 * x / tot).toFixed(1), pr = x => { const v = 100 * x / tot; return (v < 10 && v > 0 ? v.toFixed(1).replace('.', ',') : Math.round(v)) + '%'; };
   const us = P.us || {}, oggi = giorno(), conta = (g) => us[g] || 0;
   const giorni = new Set(Object.keys(us).filter(k => us[k] > 0));
@@ -1934,10 +1935,10 @@ function statGuidato() {
   for (const g of Object.values(P.gl || {})) if (g[1]) giorni.add(giorno(g[1] * 1000));
   let serie = 0; { const d = new Date(); if (!giorni.has(giorno(d.getTime()))) d.setDate(d.getDate() - 1); while (giorni.has(giorno(d.getTime()))) { serie++; d.setDate(d.getDate() - 1); } }
   const mostrate = Object.values(us).reduce((a, b) => a + b, 0);
-  const primo = [...giorni].sort()[0], arcoGiorni = primo ? Math.round((new Date(giorno() + 'T12:00:00') - new Date(primo + 'T12:00:00')) / 864e5) + 1 : 0;      // giorni dal primo di studio a oggi
+  const primo = Object.keys(us).filter(k => us[k] > 0).sort()[0], arcoGiorni = primo ? Math.round((new Date(giorno() + 'T12:00:00') - new Date(primo + 'T12:00:00')) / 864e5) + 1 : 0;      // giorni dal primo di studio a oggi
   let risp = 0, giuste = 0; for (const s of Object.values(P.st || {})) { risp += s[0]; giuste += s[1]; }
   const ultimi = []; for (let i = 13; i >= 0; i--) { const d = new Date(); d.setDate(d.getDate() - i); ultimi.push([giorno(d.getTime()), d]); }
-  const okd = P.ok || {}, pcOk = r => r && r[0] ? Math.round(100 * r[1] / r[0]) + '%' : '—';
+  const okd = P.ok || {}, recOk = Object.entries(P.ok || {}).filter(([, r]) => r[0] >= 20).sort((a, b) => b[1][1] / b[1][0] - a[1][1] / a[1][0])[0], pcOk = r => r && r[0] ? Math.round(100 * r[1] / r[0]) + '%' : '—';
   let totR = 0, totG = 0; for (const s of Object.values(P.st || {})) { totR += s[0] || 0; totG += s[2] || 0; }
   const recI = Object.entries(us).sort((a, b) => b[1] - a[1])[0];
   const dataBr = g => g ? new Date(g + 'T12:00:00').toLocaleDateString('it-IT', { day: 'numeric', month: 'short' }) : '';
@@ -1957,7 +1958,7 @@ function statGuidato() {
       </div>
       <p class="nota" style="margin:6px 0 4px">Viste <b data-n="${num(viste)} su ${num(pool.length)}" data-p="${pr(viste)}" style="color:var(--testo)">${num(viste)} su ${num(pool.length)}</b> · tocca per passare ai numeri o alle percentuali</p>
     </div>
-    <p class="nota" style="margin:0 0 14px">Imparate in totale, senza filtri: <b style="color:var(--si);font-size:16px">${num(OPERE.filter(w => imparata(w)).length)}</b> <button class="sg-i" id="sg-i2" aria-label="Cosa significano le categorie">i</button></p>
+    ${impTot !== st.imp ? `<p class="nota" style="margin:0 0 14px;display:flex;align-items:center;gap:8px;flex-wrap:wrap">Imparate in totale, senza filtri: <b style="color:var(--si);font-size:16px">${num(impTot)}</b> <button class="secondario" id="g-riep-tot" style="padding:5px 12px;font-size:13px">Rivedile tutte</button> <button class="sg-i" id="sg-i2" aria-label="Cosa significano le categorie">i</button></p>` : `<p class="nota" style="margin:0 0 14px">Cosa significano le categorie <button class="sg-i" id="sg-i2" aria-label="Cosa significano le categorie">i</button></p>`}
     <div id="sg-info2" class="nota sg-info" hidden><b style="color:var(--testo)">Le categorie</b> (contano le opere del filtro attivo)<br>
       • <b>Da scoprire</b>: mai viste nel guidato.<br>
       • <b>In apprendimento</b>: viste, ma ancora a livello basso (0-3) e mai riconosciute per intero senza aiuti.<br>
@@ -1965,17 +1966,20 @@ function statGuidato() {
       • <b>Imparate</b>: riconosciute per intero senza aiuti 3 volte di fila. Tornano a ripasso ogni settimana; se non le riconosci tornano da imparare.<br>
       <b>Livello</b>: ogni risposta giusta +1 (fino a 7), «in parte» lo lascia com'è, ogni errore −1.</div>
     <h2>Quanto stai usando l'app</h2>
-    <div class="numeri tre">
-      <div class="numero"><b>${num(mostrate)}</b><span>immagini mostrate</span></div>
-      <div class="numero"><b>${num(conta(oggi))}</b><span>oggi</span></div>
-      <div class="numero"><b>${num(arcoGiorni ? Math.round(mostrate / arcoGiorni) : 0)}</b><span>immagini al giorno (media, pause incluse)<small class="sp">🔥 ${num(serie)} ${serie === 1 ? 'giorno' : 'giorni'} di fila</small></span></div>
+    <div class="numeri quattro">
+      <div class="numero"><b>${num(conta(oggi))}</b><span>immagini oggi</span></div>
+      <div class="numero"><b>${num(arcoGiorni ? Math.round(mostrate / arcoGiorni) : 0)}</b><span>media al giorno<small class="sp">pause incluse · 🔥 ${num(serie)} ${serie === 1 ? 'giorno' : 'giorni'} di fila</small></span></div>
+      <div class="numero"><b>${num(recI ? recI[1] : 0)}</b><span>record<small class="sp">${recI ? esc(dataBr(recI[0])) : ''}</small></span></div>
+      <div class="numero"><b>${num(mostrate)}</b><span>immagini in totale</span></div>
     </div>
     <div class="numeri tre">
       <div class="numero"><b>${pcOk(okd[oggi])}</b><span>risposte giuste oggi${okd[oggi] ? '<small class="sp">' + num(okd[oggi][1]) + ' su ' + num(okd[oggi][0]) + '</small>' : ''}</span></div>
       <div class="numero"><b>${totR ? Math.round(100 * totG / totR) + '%' : '—'}</b><span>risposte giuste in totale<small class="sp">${num(totG)} su ${num(totR)}</small></span></div>
-      <div class="numero"><b>${num(recI ? recI[1] : 0)}</b><span>record immagini${recI ? '<small class="sp">' + esc(dataBr(recI[0])) + '</small>' : ''}</span></div>
+      <div class="numero"><b>${recOk ? pcOk(recOk[1]) : '—'}</b><span>record di risposte giuste<small class="sp">${recOk ? esc(dataBr(recOk[0])) + ' · ' + num(recOk[1][1]) + ' su ' + num(recOk[1][0]) : 'giorni con almeno 20 risposte'}</small></span></div>
     </div>
+    <div class="sg-tab"><button class="on" data-m="img">Immagini</button><button data-m="ok">% risposte giuste</button></div>
     <div class="sg-graf" id="sg-g-img">${ultimi.map(([g, d]) => `<div data-g="${g}" data-d="${esc(d.toLocaleDateString('it-IT', { weekday: 'long', day: 'numeric', month: 'long' }))}" data-i="${conta(g)}" data-p="${pcOk(okd[g])}"><em>${conta(g) || ''}</em><i style="height:${Math.max(3, 100 * conta(g) / mx)}%"></i><span>${d.getDate()}</span></div>`).join('')}</div>
+    <div class="sg-graf" id="sg-g-ok" hidden>${ultimi.map(([g, d]) => { const r = okd[g], v = r && r[0] ? Math.round(100 * r[1] / r[0]) : 0; return `<div data-g="${g}" data-d="${esc(d.toLocaleDateString('it-IT', { weekday: 'long', day: 'numeric', month: 'long' }))}" data-i="${conta(g)}" data-p="${pcOk(r)}"><em>${r && r[0] ? v + '%' : ''}</em><i style="height:${Math.max(3, v)}%;background:var(--si)"></i><span>${d.getDate()}</span></div>`; }).join('')}</div>
     <p class="nota" id="sg-giorno" style="margin-top:2px">Tocca una barra per vedere immagini mostrate e risposte giuste di quel giorno (ultimi 14 giorni).</p>
     <h2>Avanzamento per periodo</h2>${righe}`;
 }
@@ -1997,12 +2001,13 @@ function pagGuidato() {
     return;
   }
   const p = percorso(), prog = p.K ? Math.round(100 * p.sicure / Math.max(p.K, 1)) : 0;
+  const impF = dedupG(attive(null)).filter(w => imparata(w)).length, impT = dedupG(OPERE.filter(w => imparata(w))).length;
   const filtro = GR.size || P.rip ? `<p class="nota">Filtro attivo: ${[...GR].map(esc).join(', ')}${P.rip ? (GR.size ? ' · ' : '') + 'solo opere da ripasso' : ''}. Cambialo dal menu ☰ › Periodo e stile.</p>` : '';
   el.innerHTML = `<h1>Apprendimento guidato</h1>
     ${riepFiltri()}
     <p class="sotto">${p.cl.length ? `Hai in programma <b style="color:var(--testo)">${num(p.K)}</b> opere su ${num(p.cl.length)}` : 'Nessuna opera con i filtri attuali'}${p.brera ? `, di cui ${num(p.brera)} alla Pinacoteca di Brera` : ''}.</p>
     <div class="fila" style="margin:10px 0 6px"><button class="primario" id="g-via"${p.cl.length ? '' : ' disabled style="opacity:.4"'}>Inizia</button>
-      <button class="secondario" id="g-riep">Riepilogo (${num(p.sicure)} imparate)</button></div>
+      <button class="secondario" id="g-riep">Riepilogo (${num(impF)} imparate${impF !== impT ? ' con questi filtri' : ''})</button></div>
     <div class="spunta" style="display:block"><div>Domanda sulla data, dopo l'artista: <b id="g-dtx"></b></div><input type="range" id="g-opt-data" min="0" max="4" step="1" value="${(P.opz && +P.opz.data) || 0}" style="width:100%;accent-color:var(--oro);height:28px"><div style="display:flex;justify-content:space-between;font-size:11px;color:var(--tenue)"><span>no</span><span>facile</span><span>medio</span><span>difficile</span><span>molto diff.</span></div></div>
     <div class="spunta" style="display:block"><div>Domanda sull'ubicazione, dopo l'artista: <b id="g-utx"></b></div><input type="range" id="g-opt-ubi" min="0" max="2" step="1" value="${(P.opz && +P.opz.ubi) || 0}" style="width:100%;accent-color:var(--oro);height:28px"><div style="display:flex;justify-content:space-between;font-size:11px;color:var(--tenue)"><span>no</span><span>solo città</span><span>città e luogo</span></div></div>
     <label class="spunta"><input type="checkbox" id="g-opt-ripr"${P.opz && P.opz.ripr ? ' checked' : ''}><span>Riprova finché non trovi la risposta giusta (poi l'opera conta come sbagliata, o «quasi» se sbagli solo la data)</span></label>
@@ -2018,9 +2023,11 @@ function pagGuidato() {
     ${statGuidato()}
     ${filtro}
     <p style="margin-top:60px;padding-top:18px;border-top:1px solid var(--riga)"><button class="secondario rosso" id="g-azzera">Azzera progressi e livelli</button></p>`;
-  el.querySelector('#g-riep').onclick = pagRiepilogo;
+  el.querySelector('#g-riep').onclick = () => pagRiepilogo(impF !== impT);
+  const rt = el.querySelector('#g-riep-tot'); if (rt) rt.onclick = () => pagRiepilogo(false);
   { let pct = false; const pg = el.querySelector('#sg-prog'); if (pg) pg.onclick = () => { pct = !pct; pg.querySelectorAll('b[data-n]').forEach(b => b.textContent = pct ? b.dataset.p : b.dataset.n); }; }
   el.querySelectorAll('.sg-graf > div').forEach(d => d.onclick = () => { el.querySelector('#sg-giorno').innerHTML = '<b style="color:var(--testo)">' + esc(d.dataset.d) + '</b>: ' + num(+d.dataset.i) + ' immagini mostrate · risposte giuste: ' + d.dataset.p; el.querySelectorAll('.sg-graf > div').forEach(x => x.classList.toggle('sel', x.dataset.g === d.dataset.g)); });
+  el.querySelectorAll('.sg-tab button').forEach(b => b.onclick = () => { el.querySelectorAll('.sg-tab button').forEach(x => x.classList.toggle('on', x === b)); el.querySelector('#sg-g-img').hidden = b.dataset.m !== 'img'; el.querySelector('#sg-g-ok').hidden = b.dataset.m !== 'ok'; });
   const ib2 = el.querySelector('#sg-i2'); if (ib2) ib2.onclick = () => { const x = el.querySelector('#sg-info2'); x.hidden = !x.hidden; };
   el.querySelector('#g-azzera').onclick = () => {
     const nv = OPERE.filter(vistaG).length, ni = OPERE.filter(imparata).length;
@@ -2038,19 +2045,19 @@ function pagGuidato() {
   el.querySelector('#g-opt-ripr').onchange = e => { P.opz = P.opz || {}; P.opz.ripr = e.target.checked; salva(); };
 }
 
-function pagRiepilogo() {
-  const el = $('#guid-dentro'), imp = percorso().imp, tutte = OPERE.filter(w => imparata(w));
+function pagRiepilogo(soloFiltro) {
+  const el = $('#guid-dentro'), imp = percorso().imp, tutte = soloFiltro === true ? dedupG(attive(null)).filter(w => imparata(w)) : dedupG(OPERE.filter(w => imparata(w)));
   const per = new Map(); for (const w of tutte) per.set(w.a, (per.get(w.a) || 0) + 1);
   const righe = [...per.entries()].sort((x, y) => y[1] - x[1] || ART[x[0]].n.localeCompare(ART[y[0]].n, 'it'));
   el.innerHTML = `<h1>Riepilogo</h1>
-    <p class="sotto">${tutte.length ? `Hai imparato <b style="color:var(--testo)">${num(tutte.length)}</b> ${tutte.length === 1 ? 'opera' : 'opere'}: le hai riconosciute per intero 3 volte senza alcun aiuto. Qui le ritrovi tutte, come archivio delle immagini studiate.` : 'Non hai ancora opere imparate: un\'opera lo diventa quando la riconosci per intero 3 volte, proposta senza aiuti.'}</p>
+    <p class="sotto">${tutte.length ? `${soloFiltro === true ? 'Con i filtri attivi hai imparato' : 'Hai imparato in tutto'} <b style="color:var(--testo)">${num(tutte.length)}</b> ${tutte.length === 1 ? 'opera' : 'opere'}: le hai riconosciute per intero 3 volte senza alcun aiuto. Qui le ritrovi tutte, come archivio delle immagini studiate.` : 'Non hai ancora opere imparate: un\'opera lo diventa quando la riconosci per intero 3 volte, proposta senza aiuti.'}</p>
     <div class="fila">
       <button class="primario" id="r-quiz"${tutte.length ? '' : ' disabled style="opacity:.4"'}>Quiz di autovalutazione sulle imparate</button>
       <button class="secondario" id="r-vedi"${tutte.length ? '' : ' disabled style="opacity:.4"'}>Rivedi le immagini</button>
       <button class="secondario" id="r-indietro">← Percorso</button></div>
     ${righe.length ? `<h2>Per artista</h2><table><tbody>${righe.map(([a, n]) => `<tr><td>${esc(ART[a].n)}</td><td class="n">${n}</td></tr>`).join('')}</tbody></table>` : ''}`;
   el.querySelector('#r-indietro').onclick = pagGuidato;
-  el.querySelector('#r-vedi').onclick = () => apriGriglia({ tipo: 'lista', valore: new Set(tutte.map(w => w.id)), etichetta: 'Opere imparate' });
+  el.querySelector('#r-vedi').onclick = () => apriGriglia({ tipo: 'lista', valore: new Set(tutte.map(w => w.id)), etichetta: soloFiltro === true ? 'Opere imparate (filtri attivi)' : 'Opere imparate' });
   el.querySelector('#r-quiz').onclick = () => { quizImp = true; quizModo = 'auto'; quizFuoco = null; quizSel.a.clear(); quizSel.s.clear(); vaiA('quiz', true); pagQuiz(); };
 }
 
