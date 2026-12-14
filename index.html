@@ -145,6 +145,7 @@ a{color:inherit}
 .sg-frase{font-family:var(--serif);font-size:19px;margin:4px 0 12px;color:var(--oro2)}
 .sg-per{margin:0 0 11px}.sg-per-t{display:flex;justify-content:space-between;gap:8px;font-size:13px;margin-bottom:3px;flex-wrap:wrap}.sg-per-t span{color:var(--tenue)}
 .sg-graf{display:flex;align-items:flex-end;gap:4px;height:78px;margin:12px 0 4px}.sg-graf>div{flex:1;height:100%;display:flex;flex-direction:column;justify-content:flex-end;align-items:center;gap:2px}
+.info-liv{margin:12px 0;border:1px solid var(--riga);border-radius:10px;padding:8px 12px;background:var(--fondo2)}.info-liv summary{cursor:pointer;font-weight:600;color:var(--oro2)}.info-liv p{margin:8px 0;line-height:1.5}
 .sg-i{width:17px;height:17px;border-radius:50%;border:1px solid var(--tenue);background:none;color:var(--tenue);font:italic 700 11px var(--serif);padding:0;vertical-align:1px;cursor:pointer}
 .sg-info{background:var(--fondo2);border:1px solid var(--riga);border-radius:10px;padding:10px 12px;line-height:1.55;margin:8px 0}
 .sg-tab{display:flex;gap:6px;margin:12px 0 0}.sg-tab button{background:none;border:1px solid var(--riga);color:var(--tenue);border-radius:14px;padding:3px 12px;font-size:12.5px}.sg-tab button.on{background:var(--oro);color:#1a1410;border-color:var(--oro)}
@@ -153,6 +154,13 @@ a{color:inherit}
 .sg-graf i{display:block;width:100%;background:var(--oro);border-radius:3px 3px 0 0;min-height:3px;opacity:.85}.sg-graf span{font-size:10px;color:var(--tenue)}
 #b-lente{position:absolute;top:10px;right:10px;z-index:6;width:38px;height:38px;border-radius:50%;border:1px solid #ffffff30;background:#000a;color:#fff;display:grid;place-items:center;padding:0}
 #b-lente svg{pointer-events:none}
+#liv-op{position:absolute;top:56px;right:10px;z-index:7;display:flex;align-items:center;gap:6px;background:#000b;border:1px solid #ffffff30;border-radius:18px;padding:6px 10px 6px 11px;color:#ddd;font-size:12px;font-weight:600;pointer-events:none}
+#liv-op.solo{top:12px}
+#liv-op .tk{display:flex;gap:2px;align-items:flex-end}#liv-op .tk i{width:5px;border-radius:2px;background:#ffffff26}
+#liv-op .tk i.on{background:var(--c)}#liv-op.imp{border-color:var(--oro);color:var(--oro2)}
+#liv-op.su{animation:livSu .7s ease-out}#liv-op.giu{animation:livGiu .7s ease-out}
+@keyframes livSu{0%{transform:scale(1)}35%{transform:scale(1.25);box-shadow:0 0 14px #8fc487}100%{transform:scale(1)}}
+@keyframes livGiu{0%,100%{transform:translateX(0)}25%{transform:translateX(-4px)}50%{transform:translateX(4px)}75%{transform:translateX(-3px)}}
 /* fase 2: ripasso, periodi, guidato, quiz a 4 artisti */
 .solo-stretto{display:none}
 #rip-badge{position:absolute;top:44px;left:10px;z-index:3;background:#d4a24ce6;color:#1b1407;font-weight:700;font-size:12px;border-radius:999px;padding:3px 10px;pointer-events:none}
@@ -363,6 +371,7 @@ details .corpo{padding:0 2px 16px}
   <div id="progresso" hidden><i></i></div>
   <div id="tela"><img id="img" alt="" referrerpolicy="no-referrer" draggable="false"></div>
   <button id="b-lente" hidden title="Vedi l'immagine a tutto schermo" aria-label="Vedi l'immagine a tutto schermo"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg></button>
+  <div id="liv-op" hidden></div>
   <div id="avviso" hidden></div>
   <div id="gioco" hidden><p id="g-dom" class="g-dom"></p><div id="g-corpo"></div><p id="g-esito" class="g-esito"></p></div>
   <div id="conta"></div>
@@ -768,7 +777,7 @@ function cartellino() {
   $('#c-nav').hidden = quiz || !w;
   $('#c-nasc').hidden = quiz || !w;
   $('#c-quiz').hidden = !(quiz && su && !mc);
-  $('#c-mc').hidden = !(mc && w); $('#b-lente').hidden = !(mc && w && $('#gioco').hidden);
+  $('#c-mc').hidden = !(mc && w); $('#b-lente').hidden = !(mc && w && $('#gioco').hidden); livelloUI();
   const so = su && haSchedaOpera(w), sa = su && haSchedaArtista(ART[w.a].n);
   const si = su && haIcoOpera(w);
   $('#c-scheda').hidden = !(so || sa || si); $('#c-sc-opera').hidden = !so; $('#c-sc-artista').hidden = !sa; $('#c-sc-ico').hidden = !si;
@@ -1318,6 +1327,22 @@ function livelloG(w) {
   const s = statDi(w.id); if (!s) return 0;
   return s[4] === 2 ? Math.min(3, s[3]) : s[4] === 1 ? 1 : 0;
 }
+const COL_LIV = ['#8a8a8a', '#b9925a', '#c99a45', '#d4a24c', '#c9b84a', '#a9c25a', '#8fc487', '#6fcf7a'];
+let livPrima = null;
+function livelloUI(cambio) {      // indicatore del livello dell'opera nel guidato (in alto a destra): 7 tacche, oro e trofeo se imparata
+  const el = $('#liv-op'); if (!el) return;
+  const w = corrente(), on = S.modo === 'quiz' && Q && Q.tipo === 'guidato' && !Q.libero && w && vista === 'studio';
+  el.hidden = !on; if (!on) return;
+  const f = Q.pf && Q.pf[S.i], nuova = f && f.f === 'impara';
+  const lv = livelloG(w), imp = imparata(w), g4 = (P.gl[w.id] || [])[4] || 0;
+  el.classList.toggle('solo', !$('#gioco').hidden);      // nei giochi a più immagini sta in alto, sulla riga di «Interrompi»
+  el.classList.toggle('imp', imp);
+  el.style.setProperty('--c', imp ? 'var(--oro)' : COL_LIV[lv]);
+  el.innerHTML = nuova ? '<span>Nuova</span>' : `<span class="tk">${[1, 2, 3, 4, 5, 6, 7].map(i => `<i class="${i <= lv ? 'on' : ''}" style="height:${5 + i * 1.6}px"></i>`).join('')}</span><span>${imp ? '🏆 Imparata' : 'Liv. ' + lv}${!imp && g4 ? ' · ' + g4 + '/3' : ''}</span>`;
+  el.title = imp ? 'Opera imparata' : 'Livello ' + lv + ' di 7' + (g4 ? '; riconosciuta per intero senza aiuti ' + g4 + ' volte su 3' : '');
+  if (cambio && livPrima != null && livPrima !== lv) { el.classList.remove('su', 'giu'); void el.offsetWidth; el.classList.add(lv > livPrima ? 'su' : 'giu'); }
+  livPrima = lv;
+}
 const imparata = w => ((P.gl[w.id] || [])[4] || 0) >= 3;      // riconosciuta per intero 3 volte, proposta senza alcun aiuto (solo i 3 tasti)
 const vistaG = w => !!(P.gl[w.id] || statDi(w.id));
 function annoG(w) {        // gli appunti (scheda) vincono sul catalogo; se si contraddicono la data non si chiede
@@ -1518,7 +1543,7 @@ function registraG(w, v, f, game) {
       if ((g[4] || 0) >= 3) { g[5] = ora + RIP_IMP[0] * 86400; g[6] = 0; setTimeout(() => premioImparata(w), 150); }      // appena imparata: premio e primo ripasso fra una settimana
     }
   }
-  g[3] = game; P.gl[w.id] = g; salva();
+  g[3] = game; P.gl[w.id] = g; salva(); if (w === corrente()) livelloUI(true);
   if (!f.rq && !Q.vis.has(w.id)) { Q.vis.add(w.id); Q.esiti.push([w, v]); }
   if (v === 2 && f.nuova && !f.rq && (f.passo || 0) < 2) {      // opera nuova: torna due volte nella stessa sessione, ogni volta più difficile
     const pos = Math.min(S.i + ((f.passo || 0) === 0 ? 10 : 24), S.lista.length);      // ritorni distanziati: dopo circa 10 e poi 24 opere
@@ -1984,6 +2009,15 @@ function pagGuidato() {
     <div class="spunta" style="display:block"><div>Domanda sulla data, dopo l'artista: <b id="g-dtx"></b></div><input type="range" id="g-opt-data" min="0" max="4" step="1" value="${(P.opz && +P.opz.data) || 0}" style="width:100%;accent-color:var(--oro);height:28px"><div style="display:flex;justify-content:space-between;font-size:11px;color:var(--tenue)"><span>no</span><span>facile</span><span>medio</span><span>difficile</span><span>molto diff.</span></div></div>
     <div class="spunta" style="display:block"><div>Domanda sull'ubicazione, dopo l'artista: <b id="g-utx"></b></div><input type="range" id="g-opt-ubi" min="0" max="2" step="1" value="${(P.opz && +P.opz.ubi) || 0}" style="width:100%;accent-color:var(--oro);height:28px"><div style="display:flex;justify-content:space-between;font-size:11px;color:var(--tenue)"><span>no</span><span>solo città</span><span>città e luogo</span></div></div>
     <label class="spunta"><input type="checkbox" id="g-opt-ripr"${P.opz && P.opz.ripr ? ' checked' : ''}><span>Riprova finché non trovi la risposta giusta (poi l'opera conta come sbagliata, o «quasi» se sbagli solo la data)</span></label>
+    <details class="info-liv"><summary>ℹ️ Come funzionano i livelli</summary><div class="nota">
+      <p>Ogni opera ha un <b>livello da 0 a 7</b>, che vedi in alto a destra durante il guidato (le tacche).</p>
+      <p>• Risposta giusta: <b>+1</b> · «in parte» (solo l'artista): resta uguale · sbagliata: <b>−1</b>.<br>
+      • Le opere nuove partono da 0 (o più in alto se il test iniziale ha visto che le conoscevi).<br>
+      • Più il livello è alto, più tempo passa prima che l'opera torni: pochi minuti ai livelli bassi, poi ore, 1 giorno, 3 giorni, una settimana.</p>
+      <p><b>Senza aiuti</b>: ogni 5 punti di fila arriva un'immagine senza suggerimenti, con i tre tasti. Se la riconosci <b>per intero</b> (artista e opera) sale il contatore «N/3» accanto al livello; un «no» lo azzera.</p>
+      <p><b>Imparata</b> 🏆: riconosciuta per intero senza aiuti 3 volte di fila. Torna a ripasso dopo una settimana: per intero → di nuovo fra una settimana; solo l'artista → prima (5, 3, 2, 1 giorni); non riconosciuta → torna da imparare.</p>
+      <p><b>Categorie delle statistiche</b>: in apprendimento = viste, livello 0-3; quasi conosciute = livello 4 o più, o già riconosciute per intero almeno una volta; imparate = come sopra.</p>
+    </div></details>
     ${statGuidato()}
     ${filtro}
     <p style="margin-top:60px;padding-top:18px;border-top:1px solid var(--riga)"><button class="secondario rosso" id="g-azzera">Azzera progressi e livelli</button></p>`;
