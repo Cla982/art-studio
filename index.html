@@ -118,11 +118,11 @@ a{color:inherit}
 #lente{position:fixed;inset:0;z-index:60;background:#000;display:flex;align-items:center;justify-content:center;touch-action:pinch-zoom}
 #lente[hidden]{display:none}
 /* premio quando un'opera diventa imparata */
-.premio{position:fixed;left:50%;top:calc(var(--barra, 56px) + 18px);z-index:90;pointer-events:none;transform:translateX(-50%)}
-.pr-badge{display:flex;gap:12px;align-items:center;background:linear-gradient(135deg,#2a2114,#14100b);border:2px solid var(--oro);border-radius:16px;padding:10px 18px 10px 12px;box-shadow:0 8px 30px #000c,0 0 24px #d4a24c55;animation:prEntra 2.6s cubic-bezier(.2,1.4,.4,1) both;max-width:min(92vw,460px)}
-.premio.grande .pr-badge{animation-duration:3.6s;border-width:3px;box-shadow:0 8px 30px #000c,0 0 40px #d4a24caa}
-.pr-ico{font-size:34px;animation:prSalta .6s .25s ease-out 2}
-.pr-badge b{display:block;color:var(--oro2);font-size:15px}.pr-badge i{display:block;font-family:var(--serif);font-size:16px;color:#fff;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:330px}.pr-badge small{color:#bbb;font-size:12px}
+.premio{position:fixed;left:50%;top:calc(var(--barra, 56px) + 24px);z-index:90;transform:translateX(-50%);cursor:pointer}
+.pr-badge{display:flex;gap:16px;align-items:center;background:linear-gradient(135deg,#2a2114,#14100b);border:2px solid var(--oro);border-radius:20px;padding:16px 24px 16px 18px;min-width:min(88vw,340px);box-shadow:0 8px 30px #000c,0 0 24px #d4a24c55;animation:prEntra 4s cubic-bezier(.2,1.4,.4,1) both;max-width:min(94vw,520px)}
+.premio.grande .pr-badge{animation-duration:5s;border-width:3px;box-shadow:0 8px 30px #000c,0 0 40px #d4a24caa}
+.pr-ico{font-size:52px;animation:prSalta .6s .25s ease-out 2}
+.pr-badge b{display:block;color:var(--oro2);font-size:19px}.pr-badge i{display:block;font-family:var(--serif);font-size:20px;color:#fff;margin:2px 0;max-width:min(62vw,380px)}.pr-badge small{color:#bbb;font-size:13.5px}.pr-c{pointer-events:none}
 .pr-c{position:absolute;left:50%;top:50%;width:8px;height:12px;border-radius:2px;opacity:0;animation:prCoriandolo 1.4s ease-out both}
 @keyframes prEntra{0%{transform:translateY(-40px) scale(.6);opacity:0}12%{transform:translateY(0) scale(1.06);opacity:1}20%{transform:scale(1)}82%{transform:scale(1);opacity:1}100%{transform:translateY(-30px) scale(.9);opacity:0}}
 @keyframes prSalta{0%,100%{transform:translateY(0) rotate(0)}40%{transform:translateY(-10px) rotate(-12deg)}70%{transform:translateY(0) rotate(8deg)}}
@@ -1544,9 +1544,10 @@ function premioImparata(w) {      // piccola festa quando un'opera entra fra le 
   const col = ['#d4a24c', '#f3d27a', '#8fc487', '#e08a7e', '#9ec5ff', '#ffffff'];
   for (let i = 0; i < (tr ? 70 : 34); i++) { const c = document.createElement('span'); c.className = 'pr-c'; const a = Math.random() * Math.PI * 2, r = 90 + Math.random() * (tr ? 260 : 170);
     c.style.cssText = `--x:${Math.cos(a) * r}px;--y:${Math.sin(a) * r - 40}px;--r:${Math.random() * 720 - 360}deg;background:${col[i % col.length]};animation-delay:${Math.random() * 120}ms`; d.append(c); }
+  d.onclick = () => d.remove();      // si chiude al tocco
   document.body.append(d);
   try { if (navigator.vibrate) navigator.vibrate(tr ? [40, 60, 40, 60, 80] : [30, 50, 60]); } catch (e) {}
-  setTimeout(() => d.remove(), tr ? 3600 : 2600);
+  setTimeout(() => d.remove(), tr ? 5000 : 4000);
 }
 const RIP_IMP = [7, 5, 3, 2, 1];      // giorni fra un ripasso e l'altro delle opere imparate
 const scadImp = w => { const g = P.gl[w.id] || []; return g[5] || ((g[1] || 0) + RIP_IMP[0] * 86400); };      // quando tocca il prossimo ripasso di un'opera imparata
@@ -1922,8 +1923,15 @@ function statGuidato() {
         <span><i style="background:#7a6a4a"></i>In apprendimento <b data-n="${num(st.corso)}" data-p="${pr(st.corso)}">${num(st.corso)}</b></span>
         <span><i style="background:#ffffff22"></i>Da scoprire <b data-n="${num(st.nuova)}" data-p="${pr(st.nuova)}">${num(st.nuova)}</b></span>
       </div>
-      <p class="nota" style="margin:6px 0 14px">Viste <b data-n="${num(viste)} su ${num(pool.length)}" data-p="${pr(viste)}" style="color:var(--testo)">${num(viste)} su ${num(pool.length)}</b> · tocca per passare ai numeri o alle percentuali</p>
+      <p class="nota" style="margin:6px 0 4px">Viste <b data-n="${num(viste)} su ${num(pool.length)}" data-p="${pr(viste)}" style="color:var(--testo)">${num(viste)} su ${num(pool.length)}</b> · tocca per passare ai numeri o alle percentuali</p>
     </div>
+    <p class="nota" style="margin:0 0 14px">Imparate in totale, senza filtri: <b style="color:var(--si);font-size:16px">${num(OPERE.filter(w => imparata(w)).length)}</b> <button class="sg-i" id="sg-i2" aria-label="Cosa significano le categorie">i</button></p>
+    <div id="sg-info2" class="nota sg-info" hidden><b style="color:var(--testo)">Le categorie</b> (contano le opere del filtro attivo)<br>
+      • <b>Da scoprire</b>: mai viste nel guidato.<br>
+      • <b>In apprendimento</b>: viste, ma ancora a livello basso (0-3) e mai riconosciute per intero senza aiuti.<br>
+      • <b>Quasi conosciute</b>: riconosciute almeno una volta per intero senza aiuti, oppure arrivate al livello 4.<br>
+      • <b>Imparate</b>: riconosciute per intero senza aiuti 3 volte di fila. Tornano a ripasso ogni settimana; se non le riconosci tornano da imparare.<br>
+      <b>Livello</b>: ogni risposta giusta +1 (fino a 7), «in parte» lo lascia com'è, ogni errore −1.</div>
     <h2>Quanto stai usando l'app</h2>
     <div class="numeri tre">
       <div class="numero"><b>${num(mostrate)}</b><span>immagini mostrate</span></div>
@@ -1984,6 +1992,7 @@ function pagGuidato() {
   el.querySelectorAll('.sg-graf > div').forEach(d => d.onclick = () => { el.querySelector('#sg-giorno').innerHTML = '<b style="color:var(--testo)">' + esc(d.dataset.d) + '</b>: ' + num(+d.dataset.i) + ' immagini mostrate · ' + num(+d.dataset.p) + ' punti'; el.querySelectorAll('.sg-graf > div').forEach(x => x.classList.toggle('sel', x.dataset.g === d.dataset.g)); });
   el.querySelectorAll('.sg-tab button').forEach(b => b.onclick = () => { el.querySelectorAll('.sg-tab button').forEach(x => x.classList.toggle('on', x === b)); el.querySelector('#sg-g-img').hidden = b.dataset.m !== 'img'; el.querySelector('#sg-g-pt').hidden = b.dataset.m !== 'pt'; });
   const ib = el.querySelector('#sg-i'); if (ib) ib.onclick = () => { const x = el.querySelector('#sg-info'); x.hidden = !x.hidden; };
+  const ib2 = el.querySelector('#sg-i2'); if (ib2) ib2.onclick = () => { const x = el.querySelector('#sg-info2'); x.hidden = !x.hidden; };
   el.querySelector('#g-azzera').onclick = () => {
     const nv = OPERE.filter(vistaG).length, ni = OPERE.filter(imparata).length;
     chiedi(`Stai per cancellare tutti i progressi del guidato: ${num(nv)} opere viste, ${num(ni)} imparate, livelli e statistiche.`, 'Continua', () => {
