@@ -154,7 +154,7 @@ a{color:inherit}
 .sg-graf i{display:block;width:100%;background:var(--oro);border-radius:3px 3px 0 0;min-height:3px;opacity:.85}.sg-graf span{font-size:10px;color:var(--tenue)}
 #b-lente{position:absolute;top:10px;right:10px;z-index:6;width:38px;height:38px;border-radius:50%;border:1px solid #ffffff30;background:#000a;color:#fff;display:grid;place-items:center;padding:0}
 #b-lente svg{pointer-events:none}
-#liv-op{position:absolute;top:56px;right:10px;z-index:7;display:flex;align-items:center;gap:6px;background:#000b;border:1px solid #ffffff30;border-radius:18px;padding:6px 10px 6px 11px;color:#ddd;font-size:12px;font-weight:600;pointer-events:none}
+#liv-op{position:absolute;top:56px;right:10px;z-index:30;display:flex;align-items:center;gap:6px;background:#000b;border:1px solid #ffffff30;border-radius:18px;padding:6px 10px 6px 11px;color:#ddd;font-size:12px;font-weight:600;pointer-events:none}
 #liv-op.solo{top:12px}
 #liv-op .tk{display:flex;gap:2px;align-items:flex-end}#liv-op .tk i{width:5px;border-radius:2px;background:#ffffff26}
 #liv-op .tk i.on{background:var(--c)}#liv-op.imp{border-color:var(--oro);color:var(--oro2)}
@@ -543,6 +543,7 @@ details .corpo{padding:0 2px 16px}
     <summary>Immagini salvate (uso senza rete)</summary>
     <div class="corpo" id="offline-corpo"></div>
   </details>
+  <p class="nota" id="versione-app" style="text-align:center;opacity:.6;margin:18px 0 6px"></p>
 </aside>
 
 <div id="brindisi" hidden><span></span><button hidden></button></div>
@@ -651,6 +652,7 @@ async function avvia() {
   nuovaSerie();
   vaiA('inizio', true);
   disegnaAccount(); if (ACC) sincronizza();
+  $('#versione-app').textContent = 'Versione ' + VERSIONE.replace('app-', '');
   $('#b-profilo').onclick = () => { disegnaAccount(); $('#profilo').hidden = false; };
   $('#pr-x').onclick = () => { $('#profilo').hidden = true; };
   $('#profilo').onclick = e => { if (e.target.id === 'profilo') $('#profilo').hidden = true; };
@@ -707,7 +709,9 @@ let ultimaVista = null;
 const giorno = (t = Date.now()) => { const d = new Date(t); return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'); };
 function contaVista(w) { if (!w || w === ultimaVista || vista !== 'studio' || $('#palco').hidden) return;      // conta solo le immagini davvero sullo schermo (prima contava anche l'apertura dei menu)
   ultimaVista = w; if (!P.us) P.us = {}; const g = giorno(); P.us[g] = (P.us[g] || 0) + 1; salva(); }
+const VERSIONE = 'app-v100';      // tenere uguale a sw.js
 function mostra() {
+  setTimeout(() => livelloUI(), 0);
   azzeraZoom(); chiudiLente();
   const w = corrente();
   $('#rip-badge').hidden = !(w && (w.fl & F_RIPASSO) && S.modo !== 'quiz');
@@ -1331,7 +1335,7 @@ const COL_LIV = ['#8a8a8a', '#b9925a', '#c99a45', '#d4a24c', '#c9b84a', '#a9c25a
 let livPrima = null;
 function livelloUI(cambio) {      // indicatore del livello dell'opera nel guidato (in alto a destra): 7 tacche, oro e trofeo se imparata
   const el = $('#liv-op'); if (!el) return;
-  const w = corrente(), on = S.modo === 'quiz' && Q && Q.tipo === 'guidato' && !Q.libero && w && vista === 'studio';
+  const w = corrente(), on = S.modo === 'quiz' && Q && Q.tipo === 'guidato' && !Q.libero && !!w;
   el.hidden = !on; if (!on) return;
   const f = Q.pf && Q.pf[S.i], nuova = f && f.f === 'impara';
   const lv = livelloG(w), imp = imparata(w), g4 = (P.gl[w.id] || [])[4] || 0;
