@@ -572,7 +572,7 @@ const LIVELLI = [['fam', 'Più famose'], ['tutte', 'Tutte']];
 /* ================================================================= stato */
 let C = null;              // catalogo
 let OPERE = [], ART = [], SEDI = [], PER_ID = new Map();
-let P = { v: 1, liv: 'tutte', det: false, forme: [1, 1, 1, 0], ho: [], ha: [], hs: [], st: {}, ordine: 'alfa', salva: false, ospiti: false, gr: [], rip: false, gd: { fatto: false, k0: 30, t: 0 }, gl: {}, seg: {}, sx: null, us: {}, pt: {}, opz: { data: 0, ubi: 0, ripr: false } };
+let P = { v: 1, liv: 'tutte', det: false, forme: [1, 1, 1, 0], ho: [], ha: [], hs: [], st: {}, ordine: 'alfa', salva: false, ospiti: false, gr: [], rip: false, gd: { fatto: false, k0: 30, t: 0 }, gl: {}, seg: {}, sx: null, us: {}, pt: {}, opz: { data: 0, ubi: 0, ripr: false, lib: 5 } };
 const kS = s => s.n + '|' + (s.c || '');      // chiave di una sede (nome + città: ci sono chiese omonime in città diverse)
 let HO = new Set(), HA = new Set(), HS = new Set(), GR = new Set(), GC = {}, RC = 0;
 let vista = 'studio';
@@ -594,7 +594,7 @@ function applica(d, conStat) {
   if (typeof d.ospiti === 'boolean') P.ospiti = d.ospiti;
   if (Array.isArray(d.gr)) P.gr = d.gr.filter(x => typeof x === 'string');
   if (typeof d.rip === 'boolean') P.rip = d.rip;
-  if (d.opz && typeof d.opz === 'object') P.opz = { data: Math.max(0, Math.min(4, +d.opz.data || 0)), ubi: Math.max(0, Math.min(2, +d.opz.ubi || 0)), ripr: !!d.opz.ripr };
+  if (d.opz && typeof d.opz === 'object') P.opz = { data: Math.max(0, Math.min(4, +d.opz.data || 0)), ubi: Math.max(0, Math.min(2, +d.opz.ubi || 0)), ripr: !!d.opz.ripr, lib: [2, 3, 4, 5, 6, 8, 10].includes(+d.opz.lib) ? +d.opz.lib : 5 };
   if (conStat && d.st && typeof d.st === 'object') P.st = d.st;
   if (conStat && d.gl && typeof d.gl === 'object') P.gl = d.gl;
   if (d.seg && typeof d.seg === 'object') P.seg = d.seg;
@@ -710,7 +710,7 @@ let ultimaVista = null;
 const giorno = (t = Date.now()) => { const d = new Date(t); return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'); };
 function contaVista(w) { if (!w || w === ultimaVista || vista !== 'studio' || $('#palco').hidden) return;      // conta solo le immagini davvero sullo schermo (prima contava anche l'apertura dei menu)
   ultimaVista = w; if (!P.us) P.us = {}; const g = giorno(); P.us[g] = (P.us[g] || 0) + 1; salva(); }
-const VERSIONE = 'app-v103';      // tenere uguale a sw.js
+const VERSIONE = 'app-v104';      // tenere uguale a sw.js
 function mostra() {
   setTimeout(() => livelloUI(), 0);
   azzeraZoom(); chiudiLente();
@@ -1560,7 +1560,8 @@ function registraG(w, v, f, game) {
   }
   serieG(v);
 }
-const barraG = () => { const b = $('#progresso i'); if (b && Q && Q.tipo === 'guidato' && !Q.libero) b.style.width = Math.min(100, 20 * (Q.serie || 0)) + '%'; };
+const LIB_PASSI = [2, 3, 4, 5, 6, 8, 10], sogliaLib = () => (P.opz && LIB_PASSI.includes(+P.opz.lib)) ? +P.opz.lib : 5;      // risposte giuste di fila per far arrivare un'immagine senza aiuti
+const barraG = () => { const b = $('#progresso i'); if (b && Q && Q.tipo === 'guidato' && !Q.libero) b.style.width = Math.min(100, 100 * (Q.serie || 0) / sogliaLib()) + '%'; };
 const PT_G = {};      // ogni domanda vale 1 punto; la catena «quale di queste è di…» (4 opere) ne vale 2: 1 per le prime 3 opere riconosciute e 1 per l'artista dell'ultima
 function serieG(v) { if (v === 0 && Q && Q.tipo === 'guidato' && !Q.libero) { Q.serie = 0; barraG(); } }      // un errore azzera la barra
 function malus() {}
@@ -1587,7 +1588,7 @@ function punti(n, carica) {      // punti del giorno; con «carica» riempiono a
   if (!Q || Q.tipo !== 'guidato' || Q.libero || !(n > 0)) return;
   if (!carica || Q.blocco === S.i) return;      // dopo lo scatto la barra riparte dalla domanda successiva
   Q.serie = (Q.serie || 0) + n;
-  if (Q.serie >= 5) {
+  if (Q.serie >= sogliaLib()) {
     const ora = Date.now() / 1000, cur = corrente(), rec = new Set(S.lista.slice(Math.max(0, S.i - 12), S.i + 1).map(x => x.id));
     const gia = Q.pf[S.i + 1] && Q.pf[S.i + 1].sup, pool = gia ? [] : dedupG(attive(null)).filter(x => vistaG(x) && x.id !== cur.id && !rec.has(x.id));
     const imp = pool.filter(x => imparata(x) && scadImp(x) <= ora).sort((a, b) => scadImp(a) - scadImp(b));      // imparate con il ripasso scaduto
@@ -1597,7 +1598,7 @@ function punti(n, carica) {      // punti del giorno; con «carica» riempiono a
     if (c.length) {
       const w = c[Math.floor(Math.random() * Math.min(6, c.length))][1], pos = S.i + 1;
       S.lista.splice(pos, 0, w); Q.pf.splice(pos, 0, { f: 'test', sup: true, p: { kind: 'auto', game: 'auto', dom: '' } });
-      Q.serie = 5; barraG(); Q.serie = 0; Q.blocco = S.i; return;      // la barra resta piena fino alla domanda successiva
+      Q.serie = sogliaLib(); barraG(); Q.serie = 0; Q.blocco = S.i; return;      // la barra resta piena fino alla domanda successiva
     }
     Q.serie = 0;
   }
@@ -2010,13 +2011,14 @@ function pagGuidato() {
       <button class="secondario" id="g-riep">Riepilogo (${num(impF)} imparate${impF !== impT ? ' con questi filtri' : ''})</button></div>
     <div class="spunta" style="display:block"><div>Domanda sulla data, dopo l'artista: <b id="g-dtx"></b></div><input type="range" id="g-opt-data" min="0" max="4" step="1" value="${(P.opz && +P.opz.data) || 0}" style="width:100%;accent-color:var(--oro);height:28px"><div style="display:flex;justify-content:space-between;font-size:11px;color:var(--tenue)"><span>no</span><span>facile</span><span>medio</span><span>difficile</span><span>molto diff.</span></div></div>
     <div class="spunta" style="display:block"><div>Domanda sull'ubicazione, dopo l'artista: <b id="g-utx"></b></div><input type="range" id="g-opt-ubi" min="0" max="2" step="1" value="${(P.opz && +P.opz.ubi) || 0}" style="width:100%;accent-color:var(--oro);height:28px"><div style="display:flex;justify-content:space-between;font-size:11px;color:var(--tenue)"><span>no</span><span>solo città</span><span>città e luogo</span></div></div>
+    <div class="spunta" style="display:block"><div>Immagini senza aiuti: <b id="g-ltx"></b></div><input type="range" id="g-opt-lib" min="0" max="6" step="1" value="${LIB_PASSI.indexOf(sogliaLib())}" style="width:100%;accent-color:var(--oro);height:28px"><div style="display:flex;justify-content:space-between;font-size:11px;color:var(--tenue)"><span>spesso</span><span></span><span></span><span>normale</span><span></span><span></span><span>di rado</span></div></div>
     <label class="spunta"><input type="checkbox" id="g-opt-ripr"${P.opz && P.opz.ripr ? ' checked' : ''}><span>Riprova finché non trovi la risposta giusta (poi l'opera conta come sbagliata, o «quasi» se sbagli solo la data)</span></label>
     <details class="info-liv"><summary>ℹ️ Come funzionano i livelli</summary><div class="nota">
       <p>Ogni opera ha un <b>livello da 0 a 7</b>, che vedi in alto a destra durante il guidato (le tacche).</p>
       <p>• Risposta giusta: <b>+1</b> · «in parte» (solo l'artista): resta uguale · sbagliata: <b>−1</b>.<br>
       • Le opere nuove partono da 0 (o più in alto se il test iniziale ha visto che le conoscevi).<br>
       • Più il livello è alto, più tempo passa prima che l'opera torni: pochi minuti ai livelli bassi, poi ore, 1 giorno, 3 giorni, una settimana.</p>
-      <p><b>Senza aiuti</b>: la barra in alto avanza di un passo a ogni risposta giusta (nella catena a 4 immagini: un passo quando trovi le prime tre, uno se indovini l'artista dell'ultima) e si azzera con un errore; a 5 passi arriva un'immagine senza suggerimenti, con i tre tasti. Se la riconosci <b>per intero</b> (artista e opera) sale il contatore «N/3» accanto al livello; un «no» lo azzera.</p>
+      <p><b>Senza aiuti</b>: la barra in alto avanza di un passo a ogni risposta giusta (nella catena a 4 immagini: un passo quando trovi le prime tre, uno se indovini l'artista dell'ultima) e si azzera con un errore; quando la barra è piena (5 passi, regolabile con «Immagini senza aiuti») arriva un'immagine senza suggerimenti, con i tre tasti. Se la riconosci <b>per intero</b> (artista e opera) sale il contatore «N/3» accanto al livello; un «no» lo azzera.</p>
       <p><b>Imparata</b> 🏆: riconosciuta per intero senza aiuti 3 volte di fila. Torna a ripasso dopo una settimana: per intero → di nuovo fra una settimana; solo l'artista → prima (5, 3, 2, 1 giorni); non riconosciuta → torna da imparare.</p>
       <p><b>Categorie delle statistiche</b>: in apprendimento = viste, livello 0-3; quasi conosciute = livello 4 o più, o già riconosciute per intero almeno una volta; imparate = come sopra.</p>
     </div></details>
@@ -2042,6 +2044,8 @@ function pagGuidato() {
   el.querySelector('#g-opt-data').oninput = e => { P.opz = P.opz || {}; P.opz.data = +e.target.value; dtx(); salva(); }; dtx();
   const utx = () => { const v = +el.querySelector('#g-opt-ubi').value; el.querySelector('#g-utx').textContent = ['spenta', 'solo la città', 'prima la città, poi il museo o il luogo (se la città ne ha almeno 4)'][v]; };
   el.querySelector('#g-opt-ubi').oninput = e => { P.opz = P.opz || {}; P.opz.ubi = +e.target.value; utx(); salva(); }; utx();
+  const ltx = () => { const n = LIB_PASSI[+el.querySelector('#g-opt-lib').value]; el.querySelector('#g-ltx').textContent = 'una ogni ' + n + ' risposte giuste di fila'; };
+  el.querySelector('#g-opt-lib').oninput = e => { P.opz = P.opz || {}; P.opz.lib = LIB_PASSI[+e.target.value]; ltx(); salva(); }; ltx();
   el.querySelector('#g-opt-ripr').onchange = e => { P.opz = P.opz || {}; P.opz.ripr = e.target.checked; salva(); };
 }
 
@@ -2579,7 +2583,7 @@ async function scaricaArchivio(lista, peso) {
   const fermato = scaricoArch.stop; scaricoArch = null; disegnaArchivio();
   brindisi(spazio ? 'Spazio esaurito sul dispositivo: ' + num(fatte) + ' immagini salvate' : err > 30 && !fatte ? 'Non riesco a scaricare dall\'archivio' : fermato ? 'Fermato a ' + num(fatte) + ' immagini: puoi riprendere' : 'Fatto: ' + num(fatte) + ' immagini salvate' + (err ? ', ' + num(err) + ' non riuscite' : ''));
 }
-function pacchetto(conStat) { const d = { app: 'art-studio', v: 1, liv: P.liv, det: P.det, forme: P.forme, ho: [...HO], ha: [...HA], hs: [...HS], gr: [...GR], rip: !!P.rip, opz: P.opz }; d.ospiti = !!P.ospiti; if (conStat) { d.st = P.st; d.gd = P.gd; d.gl = P.gl; d.seg = P.seg; d.sx = P.sx; d.us = P.us; d.pt = P.pt; d.ok = P.ok; d.salvato = new Date().toISOString(); } return d; }
+function pacchetto(conStat) { const d = { app: 'art-studio', v: 1, liv: P.liv, det: P.det, forme: P.forme, ho: [...HO], ha: [...HA], hs: [...HS], gr: [...GR], rip: !!P.rip, opz: P.opz }; d.ospiti = !!P.ospiti; if (conStat) { d.st = P.st; d.gd = P.gd; d.gl = P.gl; d.seg = P.seg; d.sx = P.sx; d.us = P.us; d.pt = P.pt; d.ok = P.ok; d.salvato = new Date().toISOString(); d.ver = VERSIONE; } return d; }
 function esporta() {
   const b = new Blob([JSON.stringify(pacchetto(true))], { type: 'application/json' }), a = document.createElement('a');
   a.href = URL.createObjectURL(b); a.download = 'art-studio-preferenze-' + new Date().toISOString().slice(0, 10) + '.json';
