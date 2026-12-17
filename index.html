@@ -601,6 +601,7 @@ function applica(d, conStat) {
   if (conStat && d.us && typeof d.us === 'object') P.us = d.us;
   if (conStat && d.pt && typeof d.pt === 'object') P.pt = d.pt;
   if (conStat && d.ok && typeof d.ok === 'object') P.ok = d.ok;
+  if (conStat && Array.isArray(d.er)) P.er = d.er;
   if (conStat && d.sx && typeof d.sx === 'object') P.sx = { q: d.sx.q || {}, g: d.sx.g || {}, gg: d.sx.gg || {} };
   if (typeof d.mt === 'number') P.mt = d.mt;
   if (typeof d.mf === 'number') P.mf = d.mf;
@@ -710,7 +711,7 @@ let ultimaVista = null;
 const giorno = (t = Date.now()) => { const d = new Date(t); return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'); };
 function contaVista(w) { if (!w || w === ultimaVista || vista !== 'studio' || $('#palco').hidden) return;      // conta solo le immagini davvero sullo schermo (prima contava anche l'apertura dei menu)
   ultimaVista = w; if (!P.us) P.us = {}; const g = giorno(); P.us[g] = (P.us[g] || 0) + 1; salva(); }
-const VERSIONE = 'app-v104';      // tenere uguale a sw.js
+const VERSIONE = 'app-v105';      // tenere uguale a sw.js
 function mostra() {
   setTimeout(() => livelloUI(), 0);
   azzeraZoom(); chiudiLente();
@@ -1565,6 +1566,11 @@ const barraG = () => { const b = $('#progresso i'); if (b && Q && Q.tipo === 'gu
 const PT_G = {};      // ogni domanda vale 1 punto; la catena «quale di queste è di…» (4 opere) ne vale 2: 1 per le prime 3 opere riconosciute e 1 per l'artista dell'ultima
 function serieG(v) { if (v === 0 && Q && Q.tipo === 'guidato' && !Q.libero) { Q.serie = 0; barraG(); } }      // un errore azzera la barra
 function malus() {}
+function logErr(w, gioco, scelta) {      // registro degli errori (per capire cosa mette in difficoltà): [quando, opera, gioco, cosa hai scelto]
+  if (!w || !Q || Q.tipo !== 'guidato' || Q.libero) return;
+  if (!P.er) P.er = []; P.er.push([Math.floor(Date.now() / 1000), w.id, gioco, String(scelta || '')]);
+  if (P.er.length > 4000) P.er = P.er.slice(-4000);
+}
 function contaOk(v) { if (!P.ok) P.ok = {}; const g = giorno(), r = P.ok[g] || [0, 0]; r[0]++; if (v === 2) r[1]++; P.ok[g] = r; }      // risposte e risposte giuste del giorno, per la percentuale
 function livAdj(x, d) {      // catena a 4 immagini: alza o abbassa di 1 il livello di un'opera diversa da quella principale
   const ora = Math.floor(Date.now() / 1000), g = P.gl[x.id] || [livelloG(x), 0, 0, ''];
@@ -1626,6 +1632,7 @@ function rispostaG(k) {
   const chiudi = () => btns.forEach((b, j) => { b.disabled = true; if (p.opz[j].ok) b.classList.add('opz-ok'); else if (j === k) b.classList.add('opz-no'); });
   if (!ok) {
     Q.serie = 0; barraG(); if (!p.fase2) malus(1);      // le domande in più (data, città, luogo) non tolgono punti
+    logErr(w, p.fase2 ? (p.sg || 'extra') : p.game, p.opz[k].t);
     if (ripr) { p.err = (p.err || 0) + 1; btns[k].disabled = true; btns[k].classList.add('opz-no'); return; }      // si può riprovare finché non si trova quella giusta
     chiudi(); return finisciG(p.fase2 ? 1 : 0);
   }
@@ -1649,6 +1656,7 @@ function rispostaG(k) {
 }
 function votoG(v) {
   const p = piG(); if (!p || p.kind !== 'auto' || !S.scoperta || p.chiuso) return;
+  if (v < 2) logErr(corrente(), 'senza aiuti', v === 1 ? 'solo artista' : 'non riconosciuta');
   p.chiuso = true; registraG(corrente(), v, Q.pf[S.i], 'auto'); prossimoG();
 }
 function preparaG(p) {
@@ -1690,6 +1698,7 @@ function disegnaQuarto(p, corpo, gr) {
     const b = document.createElement('button'); b.className = 'bt opz'; b.textContent = o.t; b.title = 'Tasto ' + (k + 1); op.append(b);
     b.onclick = () => {
       if (p.chiuso) return;
+      if (!o.ok) logErr(w, 'quarto', o.t);
       if (!o.ok && P.opz && P.opz.ripr && Q && !Q.libero) { p.err = (p.err || 0) + 1; Q.serie = 0; barraG(); malus(1); b.disabled = true; b.classList.add('opz-no'); return; }
       p.btns.forEach((c, j) => { c.disabled = true; if (p.opz[j].ok) c.classList.add('opz-ok'); });
       if (!o.ok) { b.classList.add('opz-no'); malus(1); }
@@ -1727,7 +1736,7 @@ function disegnaOvl(p) {
         o.forEach(i => { const b = document.createElement('button'); b.className = 'bt opz'; b.textContent = ART[i].n; opzDiv.append(b);
           b.onclick = () => {
             if (p.chiuso) return;
-            const ok = i === bers.a; if (ok) { punti(1, true); livAdj(bers, 1); } else { livAdj(bers, -1); Q.serie = 0; barraG(); }      // l'ultima opera sale se indovini l'artista, scende se sbagli
+            const ok = i === bers.a; if (ok) { punti(1, true); livAdj(bers, 1); } else { livAdj(bers, -1); Q.serie = 0; barraG(); logErr(bers, 'catena-ultima', ART[i].n); }      // l'ultima opera sale se indovini l'artista, scende se sbagli
             [...opzDiv.children].forEach((c, k) => { c.disabled = true; if (o[k] === bers.a) c.classList.add('opz-ok'); }); if (!ok) b.classList.add('opz-no');
             carte.forEach((c, j) => { if (p.items[j] === bers) { c.classList.add(ok ? 'ok' : 'no'); rivela(j, etichettaOp(bers)); } });
             finisciG(2, '');      // la prima era giusta: sale
@@ -1744,7 +1753,7 @@ function disegnaOvl(p) {
         fatte.add(w); b.classList.add('ok'); rivela(k, etichettaOp(w));
         chiedi();
       } else {
-        b.classList.add('no'); p.errato = true;
+        b.classList.add('no'); p.errato = true; logErr(bers, 'catena', 'opera di ' + ART[w.a].n + ': ' + w.t);
         carte.forEach((c, j) => { if (p.items[j] === bers) c.classList.add('ok'); if (!fatte.has(p.items[j])) rivela(j, etichettaOp(p.items[j])); });
         if (bers === p.giusta) finisciG(0, '');      // sbagliata la prima: scende la prima
         else { livAdj(bers, -1); Q.serie = 0; finisciG(2, ''); barraG(); }      // sbagliata una delle altre: scende quella, la prima (indovinata) sale
@@ -1755,7 +1764,7 @@ function disegnaOvl(p) {
       if (p.chiuso) return;
       const ok = p.items[k] === p.giusta;
       carte.forEach((c, j) => { if (p.items[j] === p.giusta) c.classList.add('ok'); rivela(j, etichettaOp(p.items[j])); });
-      if (!ok) { b.classList.add('no'); malus(1); }
+      if (!ok) { b.classList.add('no'); logErr(p.giusta, 'intruso', ART[p.items[k].a].n + ': ' + p.items[k].t); }
       finisciG(ok ? 2 : 0, 'Le altre tre sono di <b>' + esc(ART[p.artista].n) + '</b>.' + dettagliOp(p.giusta));
     });
   } else if (p.game === 'ordina') {
@@ -2450,6 +2459,7 @@ function unisciP(a, b) {
   m.us = massimo(a.us, b.us); m.usFix = 1;
   m.pt = {}; for (const k of new Set([...Object.keys(a.pt || {}), ...Object.keys(b.pt || {})])) { const x = (a.pt || {})[k], y = (b.pt || {})[k]; m.pt[k] = x == null ? y : y == null ? x : Math.max(x, y); }
   m.seg = Object.assign({}, a.seg || {}, b.seg || {});
+  { const vis = new Set(), er = []; for (const e of [...(a.er || []), ...(b.er || [])]) { const k = e[0] + '|' + e[1] + '|' + e[3]; if (!vis.has(k)) { vis.add(k); er.push(e); } } m.er = er.sort((x, y) => x[0] - y[0]).slice(-4000); }
   m.ok = {}; for (const k of new Set([...Object.keys(a.ok || {}), ...Object.keys(b.ok || {})])) { const x = (a.ok || {})[k] || [0, 0], y = (b.ok || {})[k] || [0, 0]; m.ok[k] = x[0] >= y[0] ? x : y; }
   const ga = a.gd || {}, gb = b.gd || {}; m.gd = { fatto: !!(ga.fatto || gb.fatto), k0: Math.max(+ga.k0 || 30, +gb.k0 || 30), t: Math.max(+ga.t || 0, +gb.t || 0) };
   if (a.sx || b.sx) { const sa = a.sx || {}, sb = b.sx || {}; m.sx = { q: Object.assign({}, sa.q, sb.q, recente.sx && recente.sx.q), g: Object.assign({}, sa.g, sb.g, recente.sx && recente.sx.g), gg: Object.assign({}, sa.gg, sb.gg, recente.sx && recente.sx.gg) }; }
@@ -2583,7 +2593,7 @@ async function scaricaArchivio(lista, peso) {
   const fermato = scaricoArch.stop; scaricoArch = null; disegnaArchivio();
   brindisi(spazio ? 'Spazio esaurito sul dispositivo: ' + num(fatte) + ' immagini salvate' : err > 30 && !fatte ? 'Non riesco a scaricare dall\'archivio' : fermato ? 'Fermato a ' + num(fatte) + ' immagini: puoi riprendere' : 'Fatto: ' + num(fatte) + ' immagini salvate' + (err ? ', ' + num(err) + ' non riuscite' : ''));
 }
-function pacchetto(conStat) { const d = { app: 'art-studio', v: 1, liv: P.liv, det: P.det, forme: P.forme, ho: [...HO], ha: [...HA], hs: [...HS], gr: [...GR], rip: !!P.rip, opz: P.opz }; d.ospiti = !!P.ospiti; if (conStat) { d.st = P.st; d.gd = P.gd; d.gl = P.gl; d.seg = P.seg; d.sx = P.sx; d.us = P.us; d.pt = P.pt; d.ok = P.ok; d.salvato = new Date().toISOString(); d.ver = VERSIONE; } return d; }
+function pacchetto(conStat) { const d = { app: 'art-studio', v: 1, liv: P.liv, det: P.det, forme: P.forme, ho: [...HO], ha: [...HA], hs: [...HS], gr: [...GR], rip: !!P.rip, opz: P.opz }; d.ospiti = !!P.ospiti; if (conStat) { d.st = P.st; d.gd = P.gd; d.gl = P.gl; d.seg = P.seg; d.sx = P.sx; d.us = P.us; d.pt = P.pt; d.ok = P.ok; d.er = P.er || []; d.salvato = new Date().toISOString(); d.ver = VERSIONE; } return d; }
 function esporta() {
   const b = new Blob([JSON.stringify(pacchetto(true))], { type: 'application/json' }), a = document.createElement('a');
   a.href = URL.createObjectURL(b); a.download = 'art-studio-preferenze-' + new Date().toISOString().slice(0, 10) + '.json';
