@@ -563,11 +563,12 @@ const mescola = a => { for (let i = a.length - 1; i > 0; i--) { const j = Math.f
 function fnv36(t) { let h = 0x811c9dc5; for (const b of new TextEncoder().encode(t)) h = Math.imul(h ^ b, 0x01000193) >>> 0; return h.toString(36); }
 
 const CHIAVE = 'riconosci_opera_v1';
-const F_DETT = 1, F_FAMOSA = 2, F_DOPPIA = 4, F_RIPASSO = 8;
+const F_DETT = 1, F_FAMOSA = 2, F_DOPPIA = 4, F_RIPASSO = 8, F_APPUNTI = 16;      // F_APPUNTI: opera descritta negli appunti del corso
+const inLiv = (w, liv) => liv === 'ess' ? !(w.fl & (F_DETT | F_DOPPIA)) && (((w.fl & F_FAMOSA) && (w.fl & F_APPUNTI)) || (w.fl & F_RIPASSO)) : liv === 'prog' ? !(w.fl & (F_DETT | F_DOPPIA)) && ((w.fl & F_APPUNTI) || (w.fl & F_RIPASSO)) : liv === 'fam' ? (w.fl & F_FAMOSA) !== 0 : true;
 const INTERVALLI_G = [0, 300, 900, 7200, 86400, 3 * 86400, 7 * 86400];      // guidato: secondi prima di riproporre un'opera, per livello (5 min, 15 min, 2 ore, 1 giorno, 3, 7)
 const INTERVALLI = [0, 1, 3, 7, 14, 30, 60];      // giorni prima di riproporre un'opera, in base alle volte di fila in cui è stata riconosciuta
 const FORME = ['Dipinti', 'Sculture', 'Architetture', 'Disegni e altro'];
-const LIVELLI = [['fam', 'Più famose'], ['tutte', 'Tutte']];
+const LIVELLI = [['ess', 'Essenziali per l\'esame'], ['prog', 'Programma completo'], ['fam', 'Più famose'], ['tutte', 'Tutte']];
 
 /* ================================================================= stato */
 let C = null;              // catalogo
@@ -670,8 +671,7 @@ const urlMini = w => locale(w) || (w.p.startsWith('http') ? w.p.replace(/([?&]wi
 function nelLivello(w) {
   if (!P.forme[w.f]) return false;
   if (!P.det && (w.fl & (F_DETT | F_DOPPIA))) return false;
-  if (P.liv === 'fam') return (w.fl & F_FAMOSA) !== 0;
-  return true;
+  return !!inLiv(w, P.liv);
 }
 /* periodo/stile e «solo ripasso»: valgono quando non si sta guardando un artista o una lista precisa */
 function tema(w) {
@@ -711,7 +711,7 @@ let ultimaVista = null;
 const giorno = (t = Date.now()) => { const d = new Date(t); return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'); };
 function contaVista(w) { if (!w || w === ultimaVista || vista !== 'studio' || $('#palco').hidden) return;      // conta solo le immagini davvero sullo schermo (prima contava anche l'apertura dei menu)
   ultimaVista = w; if (!P.us) P.us = {}; const g = giorno(); P.us[g] = (P.us[g] || 0) + 1; salva(); }
-const VERSIONE = 'app-v105';      // tenere uguale a sw.js
+const VERSIONE = 'app-v107';      // tenere uguale a sw.js
 function mostra() {
   setTimeout(() => livelloUI(), 0);
   azzeraZoom(); chiudiLente();
@@ -2356,7 +2356,7 @@ function clicPeriodo(e) {
 function cambioFiltri() { AF_CACHE = null; salva(); aggiornaTutto(); if (S.modo === 'studio') nuovaSerie(); if (vista === 'quiz' && !Q) pagQuiz(); if (vista === 'inizio') pagInizio(); if (vista === 'guidato' && !Q) pagGuidato(); }
 
 function riepFiltri() {
-  const p = [P.liv === 'fam' ? 'Più famose' : 'Tutte'];
+  const p = [(LIVELLI.find(l => l[0] === P.liv) || LIVELLI[3])[1]];
   if (P.det) p.push('con particolari');
   if (P.forme.join() !== '1,1,1,0') p.push(FORME.filter((x, k) => P.forme[k]).join(', '));
   if (GR.size) p.push(GR.size <= 2 ? [...GR].join(', ') : GR.size + ' periodi/gruppi');
@@ -2373,22 +2373,23 @@ function clicLivello(e) { const d = e.target.closest('input[data-det]'); if (d) 
 function clicForme(e) { const b = e.target.closest('[data-f]'); if (!b) return; const k = +b.dataset.f; P.forme[k] = P.forme[k] ? 0 : 1; if (!P.forme.some(Boolean)) P.forme[k] = 1; cambioFiltri(); }
 function aggiornaTutto() { AF_CACHE = null;
   if (!C) return;
-  const conta = { fam: 0, tutte: 0 }, perForma = [0, 0, 0, 0];
+  const conta = { ess: 0, prog: 0, fam: 0, tutte: 0 }, perForma = [0, 0, 0, 0];
   GC = {}; RC = 0;
   for (const a of ART) a.tot = 0;
   for (const w of OPERE) {
-    const detok = P.det || !(w.fl & (F_DETT | F_DOPPIA)), liv = detok && (P.liv !== 'fam' || (w.fl & F_FAMOSA));
+    const detok = P.det || !(w.fl & (F_DETT | F_DOPPIA)), liv = detok && !!inLiv(w, P.liv);
     if (fuori(ART[w.a])) continue;
     if (liv && P.forme[w.f]) { if (w.fl & F_RIPASSO) RC++; if (!P.rip || (w.fl & F_RIPASSO)) for (const n of ART[w.a].g) GC[n] = (GC[n] || 0) + 1; }
     if (!tema(w)) continue;
     if (liv) perForma[w.f]++;
+    if (P.forme[w.f]) { if (inLiv(w, 'ess')) conta.ess++; if (inLiv(w, 'prog')) conta.prog++; }
     if (P.forme[w.f] && detok) { conta.tutte++; if (w.fl & F_FAMOSA) conta.fam++; if (liv) ART[w.a].tot++; }
   }
   CONTA = conta; PERFORMA = perForma;
   $('#sc-livello').innerHTML = htmlLivelli(); $('#sc-forme').innerHTML = htmlForme();
   const att = attive(null).length;
   $('#riepilogo').innerHTML = `In rotazione: <b style="color:var(--testo)">${num(att)}</b> opere di ${ART.filter(a => a.tot && !fuori(a) && !HA.has(a.n)).length} artisti.` +
-    (P.liv === 'fam' ? '<br>«Più famose» è una selezione delle opere che si trovano di solito nei manuali.' : '') + (P.det ? '<br>Sono inclusi i particolari e le vedute ripetute della stessa opera.' : '');
+    (P.liv === 'ess' ? '<br>«Essenziali per l\'esame»: le opere famose descritte negli appunti del corso, più quelle da ripassare (★).' : P.liv === 'prog' ? '<br>«Programma completo»: tutte le opere descritte negli appunti del corso, più quelle da ripassare (★), senza particolari e doppioni.' : P.liv === 'fam' ? '<br>«Più famose» è una selezione delle opere che si trovano di solito nei manuali.' : '') + (P.det ? '<br>Sono inclusi i particolari e le vedute ripetute della stessa opera.' : '');
   const nArt = ART.filter(a => !fuori(a)).length;
   $('#n-artisti').textContent = HA.size ? (nArt - ART.filter(a => !fuori(a) && HA.has(a.n)).length) + ' di ' + nArt : nArt;
   $('#n-nascoste').textContent = HO.size ? num(HO.size) : '';
