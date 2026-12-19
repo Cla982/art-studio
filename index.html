@@ -711,7 +711,7 @@ let ultimaVista = null;
 const giorno = (t = Date.now()) => { const d = new Date(t); return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'); };
 function contaVista(w) { if (!w || w === ultimaVista || vista !== 'studio' || $('#palco').hidden) return;      // conta solo le immagini davvero sullo schermo (prima contava anche l'apertura dei menu)
   ultimaVista = w; if (!P.us) P.us = {}; const g = giorno(); P.us[g] = (P.us[g] || 0) + 1; salva(); }
-const VERSIONE = 'app-v107';      // tenere uguale a sw.js
+const VERSIONE = 'app-v108';      // tenere uguale a sw.js
 function mostra() {
   setTimeout(() => livelloUI(), 0);
   azzeraZoom(); chiudiLente();
@@ -2548,7 +2548,7 @@ function disegnaAccount() {
 }
 window.addEventListener('online', () => programmaSync(true));      // tornata la rete: invio subito quello che si è fatto offline
 document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden' && ACC && tSync) { clearTimeout(tSync); tSync = 0; sincronizza(); } });
-/* archivio delle opere famose sull'hosting: chi è registrato può salvarle sul dispositivo per vederle senza rete */
+/* archivio delle opere famose e del programma sull'hosting: chi è registrato può salvarle sul dispositivo per vederle senza rete */
 const IMG_BASE = 'https://lascimmiapazza.it/art-studio/img.php?f=';      // img.php legge da art-studio/img/ e aggiunge il permesso CORS
 let INDICE_IMG = null, scaricoArch = null;
 const mb = b => b >= 1e9 ? (b / 1e9).toFixed(2).replace('.', ',') + ' GB' : num(Math.max(1, Math.round(b / 1e6))) + ' MB';
@@ -2556,11 +2556,11 @@ async function disegnaArchivio() {
   const el = $('#arch-corpo'); if (!el || !ACC) return;
   if (!INDICE_IMG) { try { const r = await fetch(IMG_BASE + 'indice.json', { cache: 'no-cache' }); INDICE_IMG = r.ok ? (await r.json()).img : null; } catch (e) {} }
   if (!INDICE_IMG) { el.innerHTML = '<p class="nota">L\'archivio delle immagini non è ancora disponibile.</p>'; return; }
-  const ids = Object.keys(INDICE_IMG).filter(id => PER_ID.has(id) && (PER_ID.get(id).fl & F_FAMOSA));
+  const ids = Object.keys(INDICE_IMG).filter(id => PER_ID.has(id) && ((PER_ID.get(id).fl & F_FAMOSA) || inLiv(PER_ID.get(id), 'prog')));
   const mancano = ids.filter(id => !SALVATE.has(id)), peso = mancano.reduce((t, id) => t + INDICE_IMG[id], 0), presenti = ids.length - mancano.length;
   const pesoPres = ids.filter(id => SALVATE.has(id)).reduce((t, id) => t + INDICE_IMG[id], 0);
   if (scaricoArch) return;
-  el.innerHTML = `<p class="nota">Puoi salvare sul dispositivo le <b style="color:var(--testo)">${num(ids.length)}</b> opere più famose, per vederle anche senza rete e caricarle più in fretta.</p>
+  el.innerHTML = `<p class="nota">Puoi salvare sul dispositivo le <b style="color:var(--testo)">${num(ids.length)}</b> opere più famose e del programma, per vederle anche senza rete e caricarle più in fretta.</p>
     <p class="nota">Sul dispositivo: <b style="color:var(--testo)">${num(presenti)}</b> di ${num(ids.length)}${presenti ? ' (' + mb(pesoPres) + ')' : ''}.${mancano.length ? ' Da scaricare: ' + num(mancano.length) + ' immagini, circa <b style="color:var(--testo)">' + mb(peso) + '</b>.' : ' Ci sono tutte.'}</p>
     <div class="fila">${mancano.length ? `<button class="primario" id="arch-via">${presenti ? 'Completa lo scaricamento' : 'Scarica'} (${mb(peso)})</button>` : ''}${SALVATE.size ? '<button class="secondario pericolo" id="arch-canc">Cancella le immagini scaricate</button>' : ''}</div>
     <p class="nota" id="arch-stato"></p>`;
