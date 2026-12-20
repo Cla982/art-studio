@@ -240,6 +240,17 @@ a{color:inherit}
 .scheda-box li{margin:0 0 5px}
 .sc-sint{font-size:16.5px;line-height:1.55;margin:0 0 6px}
 .sc-meta{color:var(--tenue);font-size:13.5px;margin:0 0 12px;line-height:1.45}
+.lt-testo{font-family:var(--serif);font-size:17px;line-height:1.62}.lt-testo h3{font-family:var(--serif);font-size:18.5px;color:var(--oro2);margin:22px 0 8px}
+.lt-testo ul,.lt-testo ol{padding-left:22px}.lt-testo li{margin:0 0 6px}.lt-testo li p,.lt-testo p{margin:0 0 10px}
+.lt-vedi{color:var(--oro2);font-weight:600}
+.lt-fig{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:10px;margin:10px 0 18px;padding:10px;background:var(--fondo2);border:1px solid var(--riga);border-radius:10px;font-family:var(--sans,system-ui)}
+.lt-fig .lt-cap{grid-column:1/-1;color:var(--tenue);font-size:13px;line-height:1.35}
+.lt-op{display:block;text-align:left;background:none;border:0;padding:0;color:inherit;cursor:pointer}
+.lt-op img{width:100%;height:150px;object-fit:contain;background:#0b0908;border-radius:6px;display:block}
+.lt-op i{display:block;font-family:var(--serif);font-size:14px;line-height:1.3;margin-top:5px}.lt-op small{display:block;color:var(--tenue);font-size:12px;line-height:1.3}
+.lt-manca{grid-column:1/-1;color:var(--tenue);font-size:13px;font-style:italic}
+.lt-nav{display:flex;gap:8px;justify-content:space-between;flex-wrap:wrap;margin:24px 0 8px}
+@media (min-width:700px){.lt-fig{grid-template-columns:repeat(auto-fill,minmax(200px,1fr))}.lt-op img{height:200px}}
 .sc-verifica{border-left:3px solid var(--forse);background:#c794331a;padding:7px 11px;border-radius:0 6px 6px 0;margin:14px 0;font-size:13.5px;line-height:1.45}
 .sc-tappa{margin:0 0 8px;line-height:1.5}.sc-tappa b{color:var(--oro2)}
 .sc-riga{display:block;width:100%;text-align:left;background:var(--fondo2);border:1px solid var(--riga);border-radius:8px;padding:8px 11px;margin:0 0 6px}
@@ -711,7 +722,7 @@ let ultimaVista = null;
 const giorno = (t = Date.now()) => { const d = new Date(t); return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'); };
 function contaVista(w) { if (!w || w === ultimaVista || vista !== 'studio' || $('#palco').hidden) return;      // conta solo le immagini davvero sullo schermo (prima contava anche l'apertura dei menu)
   ultimaVista = w; if (!P.us) P.us = {}; const g = giorno(); P.us[g] = (P.us[g] || 0) + 1; salva(); }
-const VERSIONE = 'app-v108';      // tenere uguale a sw.js
+const VERSIONE = 'app-v109';      // tenere uguale a sw.js
 function mostra() {
   setTimeout(() => livelloUI(), 0);
   azzeraZoom(); chiudiLente();
@@ -2091,6 +2102,46 @@ const haIcoOpera = w => sogOpera(w).length > 0;
 const haSchedaOpera = w => !!(w && SCHEDE && SCHEDE.opere && SCHEDE.opere[w.id]);
 const haSchedaArtista = n => !!(SCHEDE && SCHEDE.artisti && SCHEDE.artisti[n]);
 const haSchedaGruppo = n => !!(SCHEDE && SCHEDE.gruppi && SCHEDE.gruppi[n]);
+/* ============================================================ letture */
+/* I riassunti dei libri d'esame (letture.json, creato da strumenti/crea_letture.py): testo per capitoli e, dove il riassunto
+   dice [VEDI ...], un riquadro con le opere del catalogo. Si leggono nel pannello delle schede. */
+let LET = null;
+async function apriLetture() {
+  if (!LET) { try { const r = await fetch('letture.json', { cache: 'no-cache' }); if (r.ok) LET = await r.json(); } catch (e) {} }
+  if (!LET) return brindisi('Letture non disponibili: controlla la connessione.');
+  apriScheda('libri', '');
+}
+const ultimaLettura = () => { try { return localStorage.getItem('as-lettura') || ''; } catch (e) { return ''; } };
+function mostraLettura(t, el) {
+  if (!LET) return;
+  let h = bottoniScheda();
+  if (t.tipo === 'libri') {
+    const ult = ultimaLettura(), [ul0, uc0] = ult.split('|'), lu = LET.libri.find(l => l.id === ul0);
+    h += '<h1>Letture</h1><p class="sc-meta">Riassunti dei libri d\'esame. Tocca un\'immagine per vederla a tutto schermo.</p>';
+    if (lu && lu.cap[+uc0]) h += `<div class="fila"><button class="primario" data-sc="lettura" data-v="${esc(ult)}">Riprendi: ${esc(lu.a)}, cap. ${esc(lu.cap[+uc0].n)}</button></div>`;
+    LET.libri.forEach(l => { h += `<h2>${esc(l.a)} · <i style="font-weight:400">${esc(l.t)}</i></h2>` +
+      l.cap.map((c, i) => `<button class="sc-riga" data-sc="lettura" data-v="${l.id}|${i}">${esc(c.n)}. ${esc(c.t)}</button>`).join(''); });
+  } else {
+    const [li, ci] = t.chiave.split('|'), l = LET.libri.find(x => x.id === li), c = l && l.cap[+ci];
+    if (!c) return;
+    try { localStorage.setItem('as-lettura', t.chiave); } catch (e) {}
+    const nav = `<div class="lt-nav">${+ci > 0 ? `<button class="secondario" data-sc="lt-vai" data-v="${li}|${+ci - 1}">‹ Cap. ${esc(l.cap[+ci - 1].n)}</button>` : '<span></span>'}${+ci < l.cap.length - 1 ? `<button class="secondario" data-sc="lt-vai" data-v="${li}|${+ci + 1}">Cap. ${esc(l.cap[+ci + 1].n)} ›</button>` : ''}</div>`;
+    h += `<p class="sc-meta">${esc(l.a)} · <i>${esc(l.t)}</i></p><h1>${esc(c.n)}. ${esc(c.t)}</h1><div class="lt-testo">${c.h}</div>${nav}`;
+  }
+  el.innerHTML = h;
+  el.querySelectorAll('.lt-fig').forEach(riempiFigura);
+  $('#scheda').hidden = false; $('#scheda').scrollTop = 0;
+}
+function riempiFigura(f) {
+  const ids = (f.dataset.ids || '').split(',').filter(id => PER_ID.has(id)), n = f.dataset.n || '';
+  let h = f.dataset.s || !ids.length ? `<div class="lt-cap">${esc(n)}</div>` : '';
+  h += ids.map(id => { const w = PER_ID.get(id), s = SEDI[w.s];
+    return `<button class="lt-op" data-sc="lt-img" data-v="${w.id}"><img alt="" loading="lazy" referrerpolicy="no-referrer" data-id="${w.id}" src="${esc(urlMini(w))}"><i>${esc(w.t)}</i><small>${esc([ART[w.a].n, w.d].filter(Boolean).join(' · '))}</small><small>${esc(s.n + (s.c && s.c !== s.n ? ', ' + s.c : ''))}</small>${haSchedaOpera(w) ? `<small><span class="lk" data-sc="lt-scheda" data-v="${w.id}">Scheda dell'opera</span></small>` : ''}</button>`; }).join('');
+  if (!ids.length) h += '<div class="lt-manca">Questa immagine non è nel catalogo dell\'app: guardala nel PDF del libro.</div>';
+  else if (f.dataset.p) h += '<div class="lt-manca">Abbinamento probabile: controlla che sia la stessa tavola del libro.</div>';
+  f.innerHTML = h;
+  f.querySelectorAll('img[data-id]').forEach(im => im.onerror = async () => { if (im.dataset.r) return; im.dataset.r = 1; const w = PER_ID.get(im.dataset.id); const b = SALVATE.has(w.id) ? await dbLeggi(w.id) : null; im.src = b ? URL.createObjectURL(b) : urlImg(w); });
+}
 function apriScheda(tipo, chiave) {
   if (SK.length && SK[SK.length - 1].tipo === tipo && SK[SK.length - 1].chiave === chiave) return;
   SK.push({ tipo, chiave }); mostraScheda();
@@ -2102,7 +2153,9 @@ const bottoniScheda = () => `<div class="sc-testa"><button class="secondario" da
 const rigaOpera = id => { const w = PER_ID.get(id); return w ? `<button class="sc-riga" data-sc="opera" data-v="${w.id}"><i style="font-family:var(--serif)">${esc(w.t)}</i><small>${esc([w.d, SEDI[w.s].n].filter(Boolean).join(' · '))}</small></button>` : ''; };
 const nomeArt = n => haSchedaArtista(n) ? `<button class="lk" data-sc="artista" data-v="${esc(n)}">${esc(n)}</button>` : esc(n);
 function mostraScheda() {
-  const t = SK[SK.length - 1], el = $('#sc-dentro'); if (!t || !SCHEDE || ((t.tipo === 'tema' || t.tipo === 'indice') && !ICO)) return;
+  const t = SK[SK.length - 1], el = $('#sc-dentro'); if (!t) return;
+  if (t.tipo === 'libri' || t.tipo === 'lettura') return mostraLettura(t, el);
+  if (!SCHEDE || ((t.tipo === 'tema' || t.tipo === 'indice') && !ICO)) return;
   let h = bottoniScheda();
   if (t.tipo === 'opera') {
     const w = PER_ID.get(t.chiave), d = SCHEDE.opere[t.chiave], a = ART[w.a];
@@ -2161,6 +2214,10 @@ $('#scheda').addEventListener('click', e => {
   if (k === 'indietro') indietroScheda();
   else if (k === 'chiudi') chiudiScheda();
   else if (k === 'opera' || k === 'artista' || k === 'gruppo' || k === 'tema' || k === 'indice') apriScheda(k, v);
+  else if (k === 'lettura') apriScheda('lettura', v);
+  else if (k === 'lt-vai') { SK[SK.length - 1] = { tipo: 'lettura', chiave: v }; mostraScheda(); }      // capitolo precedente/successivo: non si accumulano nella pila
+  else if (k === 'lt-img') { const w = PER_ID.get(v); if (w) apriLente(b.querySelector('img') && b.querySelector('img').src || urlImg(w), w); }
+  else if (k === 'lt-scheda') apriScheda('opera', v);
   else if (k === 'vedi-tema') { const d = ICO_T.get(v); if (d) { chiudiScheda(); apriGriglia({ tipo: 'lista', valore: new Set(d.o), etichetta: d.t }); } }
   else if (k === 'griglia' || k === 'griglia-n') { const a = k === 'griglia' ? ART[+v] : ART.find(x => x.n === v); if (a) { chiudiScheda(); apriGriglia({ tipo: 'artista', valore: a.i }); } }
 });
@@ -2274,6 +2331,7 @@ function pagInizio() {
       <button class="scelta-grande" data-i="studio"><b>Apprendimento libero</b><span>Le opere una alla volta, in ordine casuale. Tocchi e compare la didascalia.</span></button>
       <button class="scelta-grande" data-i="quiz"><b>Quiz</b><span>Scegli quante opere e come: autovalutazione o quattro artisti. In fondo trovi le tue statistiche.</span></button>
       <button class="scelta-grande" data-i="musei"><b>Un museo o un artista</b><span>Studia solo le opere di una sede (per esempio la Pinacoteca di Brera) o di un artista.</span></button>
+      <button class="scelta-grande" data-i="letture"><b>Letture</b><span>I riassunti dei libri d'esame (Wilde, Panofsky), con le immagini delle opere nei punti giusti.</span></button>
       <button class="scelta-grande" data-i="ico"><b>Iconografia</b><span>I soggetti da riconoscere (Bibbia, Vangeli, mito, storia di Roma): spiegazione ed esempi, con le opere dell'app.</span></button>
       <button class="scelta-grande" data-i="menu"><b>Filtri e impostazioni</b><span>Periodo e stile, cosa mostrare, artisti, musei, opere nascoste, salvataggio delle preferenze.</span></button>
     </div>
@@ -2283,6 +2341,7 @@ function pagInizio() {
     if (e.target.closest('#nota-catalogo')) return toccoSegreto();
     const b = e.target.closest('[data-i]'); if (!b) return; const i = b.dataset.i;
     if (i === 'ico') { if (ICO) apriScheda('indice', ''); else brindisi('Iconografia non ancora caricata, riprova tra un attimo.'); }
+    else if (i === 'letture') apriLetture();
     else if (i === 'studio' || i === 'guidato' || i === 'quiz' || i === 'info') vaiA(i);
     else { apriCassetto(); if (i === 'musei') { $('#sez-musei').open = true; $('#sez-musei').scrollIntoView(); } }
   };
