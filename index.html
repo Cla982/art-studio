@@ -248,6 +248,7 @@ a{color:inherit}
 .lt-op{display:block;text-align:left;background:none;border:0;padding:0;color:inherit;cursor:pointer}
 .lt-op img{width:100%;height:150px;object-fit:contain;background:#0b0908;border-radius:6px;display:block}
 .lt-op i{display:block;font-family:var(--serif);font-size:14px;line-height:1.3;margin-top:5px}.lt-op small{display:block;color:var(--tenue);font-size:12px;line-height:1.3}
+.lt-orig{grid-column:1/-1;width:100%;max-height:70vh;object-fit:contain;border-radius:6px;background:#0001}
 .lt-manca{grid-column:1/-1;color:var(--tenue);font-size:13px;font-style:italic}
 .lt-nav{display:flex;gap:8px;justify-content:space-between;flex-wrap:wrap;margin:24px 0 8px}
 @media (min-width:700px){.lt-fig{grid-template-columns:repeat(auto-fill,minmax(200px,1fr))}.lt-op img{height:200px}}
@@ -722,7 +723,7 @@ let ultimaVista = null;
 const giorno = (t = Date.now()) => { const d = new Date(t); return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'); };
 function contaVista(w) { if (!w || w === ultimaVista || vista !== 'studio' || $('#palco').hidden) return;      // conta solo le immagini davvero sullo schermo (prima contava anche l'apertura dei menu)
   ultimaVista = w; if (!P.us) P.us = {}; const g = giorno(); P.us[g] = (P.us[g] || 0) + 1; salva(); }
-const VERSIONE = 'app-v109';      // tenere uguale a sw.js
+const VERSIONE = 'app-v111';      // tenere uguale a sw.js
 function mostra() {
   setTimeout(() => livelloUI(), 0);
   azzeraZoom(); chiudiLente();
@@ -2109,6 +2110,10 @@ let LET = null;
 async function apriLetture() {
   if (!LET) { try { const r = await fetch('letture.json', { cache: 'no-cache' }); if (r.ok) LET = await r.json(); } catch (e) {} }
   if (!LET) return brindisi('Letture non disponibili: controlla la connessione.');
+  if (!ACC && LET.priv) { LET.libri = LET.libri.filter(l => !l.priv); LET.priv = ''; }
+  if (ACC && LET.priv !== ACC.u) {      // riassunti riservati all'utente collegato (sul server, protetti dalla password)
+    try { const r = await chiamaSync({ az: 'letture', utente: ACC.u, token: ACC.t }); LET.libri = LET.libri.filter(l => !l.priv).concat((r.libri || []).map(l => ({ ...l, priv: 1 }))); LET.priv = ACC.u; } catch (e) {}
+  }
   apriScheda('libri', '');
 }
 const ultimaLettura = () => { try { return localStorage.getItem('as-lettura') || ''; } catch (e) { return ''; } };
@@ -2137,7 +2142,8 @@ function riempiFigura(f) {
   let h = f.dataset.s || !ids.length ? `<div class="lt-cap">${esc(n)}</div>` : '';
   h += ids.map(id => { const w = PER_ID.get(id), s = SEDI[w.s];
     return `<button class="lt-op" data-sc="lt-img" data-v="${w.id}"><img alt="" loading="lazy" referrerpolicy="no-referrer" data-id="${w.id}" src="${esc(urlMini(w))}"><i>${esc(w.t)}</i><small>${esc([ART[w.a].n, w.d].filter(Boolean).join(' · '))}</small><small>${esc(s.n + (s.c && s.c !== s.n ? ', ' + s.c : ''))}</small>${haSchedaOpera(w) ? `<small><span class="lk" data-sc="lt-scheda" data-v="${w.id}">Scheda dell'opera</span></small>` : ''}</button>`; }).join('');
-  if (!ids.length) h += '<div class="lt-manca">Questa immagine non è nel catalogo dell\'app: guardala nel PDF del libro.</div>';
+  if (!ids.length && f.dataset.src) h += `<img class="lt-orig" alt="" loading="lazy" src="${esc(f.dataset.src)}"><div class="lt-manca">Immagine originale del riassunto: quest'opera non è nel catalogo dell'app.</div>`;
+  else if (!ids.length) h += '<div class="lt-manca">Questa immagine non è nel catalogo dell\'app: guardala nel PDF del libro.</div>';
   else if (f.dataset.p) h += '<div class="lt-manca">Abbinamento probabile: controlla che sia la stessa tavola del libro.</div>';
   f.innerHTML = h;
   f.querySelectorAll('img[data-id]').forEach(im => im.onerror = async () => { if (im.dataset.r) return; im.dataset.r = 1; const w = PER_ID.get(im.dataset.id); const b = SALVATE.has(w.id) ? await dbLeggi(w.id) : null; im.src = b ? URL.createObjectURL(b) : urlImg(w); });
