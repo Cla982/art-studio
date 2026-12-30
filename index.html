@@ -723,7 +723,7 @@ let ultimaVista = null;
 const giorno = (t = Date.now()) => { const d = new Date(t); return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'); };
 function contaVista(w) { if (!w || w === ultimaVista || vista !== 'studio' || $('#palco').hidden) return;      // conta solo le immagini davvero sullo schermo (prima contava anche l'apertura dei menu)
   ultimaVista = w; if (!P.us) P.us = {}; const g = giorno(); P.us[g] = (P.us[g] || 0) + 1; salva(); }
-const VERSIONE = 'app-v113';      // tenere uguale a sw.js
+const VERSIONE = 'app-v115';      // tenere uguale a sw.js
 function mostra() {
   setTimeout(() => livelloUI(), 0);
   azzeraZoom(); chiudiLente();
@@ -1610,15 +1610,15 @@ function punti(n, carica) {      // punti del giorno; con «carica» riempiono a
   if (!carica || Q.blocco === S.i) return;      // dopo lo scatto la barra riparte dalla domanda successiva
   Q.serie = (Q.serie || 0) + n;
   if (Q.serie >= sogliaLib()) {
-    const ora = Date.now() / 1000, cur = corrente(), rec = new Set(S.lista.slice(Math.max(0, S.i - 12), S.i + 1).map(x => x.id));
+    const ora = Date.now() / 1000, cur = corrente(), rec = new Set(S.lista.slice(Math.max(0, S.i - 12), S.i + 13).map(x => x.id));      // né le ultime 12 né le prossime 12 in coda: niente stessa opera subito prima o dopo
     const gia = Q.pf[S.i + 1] && Q.pf[S.i + 1].sup, pool = gia ? [] : dedupG(attive(null)).filter(x => vistaG(x) && x.id !== cur.id && !rec.has(x.id));
     const imp = pool.filter(x => imparata(x) && scadImp(x) <= ora).sort((a, b) => scadImp(a) - scadImp(b));      // imparate con il ripasso scaduto
-    Q.altImp = !Q.altImp;      // una volta un ripasso di un'imparata (se ce n'è uno scaduto), una volta un'opera ancora da imparare
-    let c = pool.filter(x => !imparata(x)).map(x => [ritardoG(x, ora), x]).sort((a, b) => b[0] - a[0]);
-    if (imp.length && (Q.altImp || !c.length)) c = imp.slice(0, 6).map(x => [0, x]);
-    if (c.length) {
-      const w = c[Math.floor(Math.random() * Math.min(6, c.length))][1], pos = S.i + 1;
-      S.lista.splice(pos, 0, w); Q.pf.splice(pos, 0, { f: 'test', sup: true, p: { kind: 'auto', game: 'auto', dom: '' } });
+    Q.altImp = !Q.altImp;      // ogni volta un'opera ancora da imparare; una volta su due, prima di quella, anche il ripasso di un'imparata (se ce n'è uno scaduto)
+    const c = pool.filter(x => !imparata(x)).map(x => [ritardoG(x, ora), x]).sort((a, b) => b[0] - a[0]), scelte = [];
+    if (imp.length && (Q.altImp || !c.length)) scelte.push(imp[Math.floor(Math.random() * Math.min(6, imp.length))]);
+    if (c.length) scelte.push(c[Math.floor(Math.random() * Math.min(6, c.length))][1]);
+    if (scelte.length) {
+      scelte.forEach((w, k) => { S.lista.splice(S.i + 1 + k, 0, w); Q.pf.splice(S.i + 1 + k, 0, { f: 'test', sup: true, p: { kind: 'auto', game: 'auto', dom: '' } }); });
       Q.serie = sogliaLib(); barraG(); Q.serie = 0; Q.blocco = S.i; return;      // la barra resta piena fino alla domanda successiva
     }
     Q.serie = 0;
